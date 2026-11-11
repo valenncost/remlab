@@ -6,12 +6,13 @@ Cómo se ve y se mueve la tienda, y por qué. Los valores viven en `src/app/glob
 
 **El taller de noche.** La tienda es el lugar donde está la impresora: fondo casi negro, la máquina bajo un foco de taller, con luz roja de un lado, y la pieza como único objeto con color propio.
 
-**El inicio fabrica la marca.** Hay una impresora 3D en pantalla (estructura abierta de perfiles de aluminio ranurados, la más común; sin la marca de ningún fabricante y con detalles en rojo). El scroll la hace imprimir el logo "RL" de REMLAB capa por capa: la R en rojo y la L en blanco, como en el logo. Al terminar, el logo se despega de la cama y se puede girar. Los productos vienen después, más abajo.
+**El inicio fabrica la marca.** Hay una impresora 3D en pantalla, inspirada en la que usa REMLAB (una Snapmaker U1): un cubo abierto adelante y arriba, con cuatro cabezales que se intercambian, cuatro bobinas a los costados y la cama que baja a medida que crece la pieza. No lleva la marca del fabricante. El scroll la hace imprimir el logo "RL" de REMLAB capa por capa: la R en rojo y la L en blanco, como en el logo. Al terminar, el logo se despega de la cama y se puede girar. Los productos vienen después, más abajo.
 
 Reglas de esa escena:
 
 - La cámara casi no gira: se acerca despacio, como en un timelapse.
-- La pieza sube de a una capa (72 capas de 1 mm) y el pico la recorre de punta a punta; la capa recién puesta se ve más viva.
+- La pieza crece de a una capa (72 capas de 1 mm); la capa recién puesta se ve más viva.
+- El cambio de color es real: el carro imprime la R con el cabezal rojo, lo deja en su lugar, toma el blanco e imprime la L. Cada cabezal lleva una franja con el color de su filamento.
 - El tablero y la pantalla de la impresora muestran lo que realmente se ve (capa y porcentaje). No hay tiempos ni medidas inventadas.
 - El recorrido dura dos pantallas y media de scroll, no más.
 
