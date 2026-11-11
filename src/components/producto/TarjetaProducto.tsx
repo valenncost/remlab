@@ -1,29 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Visor3D } from "@/components/visor/Visor3D";
-import { coloresDe, rutaPoster } from "@/lib/catalogo";
-import { precio } from "@/lib/formato";
+import { fotosDe, nombreCategoria, pinturaDe, rutaPoster } from "@/lib/catalogo";
+import { precioOConsulta } from "@/lib/formato";
 import type { Producto } from "@/lib/tipos";
 import { EstadoStock } from "./EstadoStock";
 
+/** Tarjeta del catálogo: muestra la foto del producto o, si no tiene, su modelo 3D. */
 export function TarjetaProducto({ producto }: { producto: Producto }) {
   const enlace = useRef<HTMLAnchorElement>(null);
   const [girando, setGirando] = useState(false);
-  const color = coloresDe(producto)[0];
+  const foto = producto.fotos > 0 ? fotosDe(producto)[0].mini : null;
+  const pintura = useMemo(() => pinturaDe(producto), [producto]);
 
-  // En pantallas táctiles no hay hover: la pieza gira mientras la tarjeta está bien a la vista.
+  // Solo para tarjetas con modelo 3D. En pantallas táctiles no hay hover:
+  // la pieza gira mientras la tarjeta está bien a la vista.
   useEffect(() => {
     const el = enlace.current;
-    if (!el || window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (foto || !el || window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const observador = new IntersectionObserver(([entrada]) => setGirando(entrada.isIntersecting), {
       threshold: 0.8,
     });
     observador.observe(el);
     return () => observador.disconnect();
-  }, []);
+  }, [foto]);
 
   return (
     <Link
@@ -36,19 +39,43 @@ export function TarjetaProducto({ producto }: { producto: Producto }) {
       className="group block rounded-2xl"
     >
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-panel transition-[transform,background-color] duration-300 ease-salida [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-panel-alto">
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_42%,rgb(134_171_255/0.1),transparent_72%)]"
-        />
-        <Visor3D
-          modelo={producto.modelo}
-          poster={rutaPoster(producto)}
-          alt={`${producto.nombre} en color ${color.nombre.toLowerCase()}`}
-          color={color.hex}
-          modo="tarjeta"
-          girando={girando}
-        />
-        <span className="dato absolute top-3 left-3.5 text-tinta-2">{producto.codigo}</span>
+        {foto ? (
+          // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada en WebP
+          <img
+            src={foto}
+            alt={producto.nombre}
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-salida [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+          />
+        ) : (
+          producto.modelo && (
+            <>
+              <div
+                aria-hidden
+                className="absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_42%,rgb(255_255_255/0.07),transparent_72%)]"
+              />
+              {/* La pieza queda debajo de la etiqueta de categoría, sin pisarla. */}
+              <div className="absolute inset-x-1.5 top-12 bottom-1.5 sm:top-9">
+                <Visor3D
+                  modelo={producto.modelo}
+                  poster={rutaPoster(producto)}
+                  alt={producto.nombre}
+                  pintura={pintura}
+                  modo="tarjeta"
+                  girando={girando}
+                />
+              </div>
+            </>
+          )
+        )}
+        <span
+          className={`dato absolute top-2.5 left-2.5 rounded-md px-2 py-1 text-tinta ${
+            foto ? "bg-fondo/75 backdrop-blur-sm" : "text-tinta-2"
+          }`}
+        >
+          {nombreCategoria(producto.categoria)}
+        </span>
       </div>
       <div className="mt-3.5 flex flex-col gap-1 px-0.5">
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
@@ -57,7 +84,13 @@ export function TarjetaProducto({ producto }: { producto: Producto }) {
               {producto.nombre}
             </span>
           </h3>
-          <span className="shrink-0 text-[1.0625rem] font-semibold">{precio(producto.precio)}</span>
+          <span
+            className={`shrink-0 ${
+              producto.precio === null ? "text-[0.9375rem] text-tinta-2" : "text-[1.0625rem] font-semibold"
+            }`}
+          >
+            {precioOConsulta(producto.precio)}
+          </span>
         </div>
         <EstadoStock producto={producto} />
       </div>

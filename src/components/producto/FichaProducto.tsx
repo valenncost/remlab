@@ -1,39 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IconoAR, IconoFlecha, IconoGirar, IconoTilde } from "@/components/sitio/Iconos";
 import { SelectorColor } from "@/components/visor/SelectorColor";
+import { SelectorOpcion } from "@/components/visor/SelectorOpcion";
 import { Visor3D } from "@/components/visor/Visor3D";
+import { modelosProvisorios } from "@/data/tienda";
 import { agregar } from "@/lib/carrito";
-import { coloresDe, nombreCategoria, rutaPoster } from "@/lib/catalogo";
+import {
+  coloresDe,
+  fotosDe,
+  nombreCategoria,
+  pinturaDe,
+  rutaPoster,
+  tieneSelectorDeColor,
+} from "@/lib/catalogo";
 import { medidas, precio } from "@/lib/formato";
 import type { Producto } from "@/lib/tipos";
-import { linkWhatsApp, mensajeConsulta } from "@/lib/whatsapp";
+import { linkWhatsApp, mensajeConsulta, mensajeConsultaPrecio } from "@/lib/whatsapp";
 import { Cantidad } from "./Cantidad";
 import { EstadoStock } from "./EstadoStock";
 
+/** Qué se ve en el cuadro grande: una foto (por su número) o el modelo 3D. */
+type Vista = number | "3d";
+
 export function FichaProducto({ producto }: { producto: Producto }) {
   const colores = coloresDe(producto);
-  const [color, setColor] = useState(colores[0]);
+  const fotos = fotosDe(producto);
+  const conSelector = tieneSelectorDeColor(producto);
+  const conPrecio = producto.precio !== null;
+
+  const [vista, setVista] = useState<Vista>(fotos.length ? 0 : "3d");
+  const [colorId, setColorId] = useState(colores[0]?.id ?? "");
+  const [opcionId, setOpcionId] = useState(producto.opcion?.valores[0].id ?? "");
   const [cantidad, setCantidad] = useState(1);
   const [recienAgregada, setRecienAgregada] = useState(false);
   const [algoEnCarrito, setAlgoEnCarrito] = useState(false);
   const [barraVisible, setBarraVisible] = useState(false);
-  const botonPrincipal = useRef<HTMLButtonElement>(null);
-  const maximo = producto.disponibilidad === "en-stock" ? (producto.stock ?? 99) : 99;
+  const accionPrincipal = useRef<HTMLDivElement>(null);
+  const colorActual = colores.find((c) => c.id === colorId) ?? colores[0];
+  const pintura = useMemo(
+    () => pinturaDe(producto, conSelector ? colorId : null, opcionId),
+    [producto, conSelector, colorId, opcionId],
+  );
 
-  // Si se llega con ?color=azul (por ejemplo desde el inicio), arranca con ese color.
+  // Si se llega con ?color=azul, arranca con ese color.
   useEffect(() => {
+    if (!conSelector) return;
     const pedido = new URLSearchParams(window.location.search).get("color");
     const encontrado = coloresDe(producto).find((c) => c.id === pedido);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la URL solo se puede leer en el navegador
-    if (encontrado) setColor(encontrado);
-  }, [producto]);
+    if (encontrado) setColorId(encontrado.id);
+  }, [producto, conSelector]);
 
-  // En el celular, la barra fija de compra aparece cuando el botón principal sale de la pantalla.
+  // En el celular, la barra fija aparece cuando la acción principal sale de la pantalla.
   useEffect(() => {
-    const el = botonPrincipal.current;
+    const el = accionPrincipal.current;
     if (!el) return;
     const observador = new IntersectionObserver(([entrada]) => setBarraVisible(!entrada.isIntersecting));
     observador.observe(el);
@@ -47,10 +70,29 @@ export function FichaProducto({ producto }: { producto: Producto }) {
   }, [recienAgregada]);
 
   const agregarAlCarrito = () => {
-    agregar(producto.slug, color.id, cantidad);
+    agregar(producto.slug, conSelector ? colorId : "", opcionId, cantidad);
     setRecienAgregada(true);
     setAlgoEnCarrito(true);
   };
+
+  // El color y la luz solo se pueden mostrar en el modelo 3D: al elegir, se pasa a esa vista.
+  const elegirColor = (id: string) => {
+    setColorId(id);
+    if (producto.modelo) setVista("3d");
+  };
+  const elegirOpcion = (id: string) => {
+    setOpcionId(id);
+    if (producto.modelo) setVista("3d");
+  };
+
+  const variante = [
+    conSelector && colorActual ? colorActual.nombre : "",
+    producto.opcion
+      ? `${producto.opcion.nombre.toLowerCase()} ${(producto.opcion.valores.find((v) => v.id === opcionId) ?? producto.opcion.valores[0]).nombre.toLowerCase()}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const textoBoton = (
     <span className="relative grid place-items-center">
@@ -73,120 +115,246 @@ export function FichaProducto({ producto }: { producto: Producto }) {
     </span>
   );
 
+  const enlaceConsulta = linkWhatsApp(mensajeConsultaPrecio(producto.nombre));
+  const nombreColores = colores.map((c) => c.nombre.toLowerCase());
+  const coloresEnTexto =
+    nombreColores.length > 1
+      ? `${nombreColores.slice(0, -1).join(", ")} y ${nombreColores.at(-1)}`
+      : nombreColores[0];
+  const vistas: Vista[] = [...fotos.map((_, i) => i), ...(producto.modelo ? (["3d"] as const) : [])];
+
   return (
     <>
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-14">
-        {/* Visor */}
+        {/* Fotos y modelo 3D */}
         <div className="lg:sticky lg:top-[calc(var(--alto-header)+1.5rem)] lg:self-start">
-          <div className="relative aspect-square overflow-hidden rounded-2xl bg-panel lg:aspect-auto lg:h-[min(calc(100svh-var(--alto-header)-3rem),46rem)]">
-            <div
-              aria-hidden
-              className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_45%,rgb(134_171_255/0.13),transparent_72%)]"
-            />
-            <Visor3D
-              modelo={producto.modelo}
-              poster={rutaPoster(producto, color.id)}
-              alt={`${producto.nombre} en 3D, color ${color.nombre.toLowerCase()}`}
-              color={color.hex}
-              modo="producto"
-            >
-              <button
-                slot="ar-button"
-                type="button"
-                className="boton boton-chico absolute right-3 bottom-3 bg-tinta text-fondo"
-              >
-                <IconoAR className="size-5" />
-                Ver en tu espacio
-              </button>
-            </Visor3D>
-            <span className="dato pointer-events-none absolute top-4 left-4 text-tinta-2">
-              {producto.codigo}
-            </span>
-            <span className="pointer-events-none absolute top-3.5 right-4 inline-flex items-center gap-2 text-[0.8125rem] text-tinta-2">
-              <IconoGirar className="size-5" />
-              Arrastrá para girar
+          <div className="relative aspect-square overflow-hidden rounded-2xl bg-panel lg:aspect-auto lg:h-[min(calc(100svh-var(--alto-header)-12rem),42rem)]">
+            {vista === "3d" && producto.modelo ? (
+              <>
+                <div
+                  aria-hidden
+                  className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_45%,rgb(255_255_255/0.08),transparent_72%)]"
+                />
+                <Visor3D
+                  modelo={producto.modelo}
+                  poster={rutaPoster(producto, colorId)}
+                  alt={`${producto.nombre} en 3D${conSelector && colorActual ? `, color ${colorActual.nombre.toLowerCase()}` : ""}`}
+                  pintura={pintura}
+                  modo="producto"
+                >
+                  <button
+                    slot="ar-button"
+                    type="button"
+                    className="boton boton-chico absolute right-3 bottom-3 bg-tinta text-fondo"
+                  >
+                    <IconoAR className="size-5" />
+                    Ver en tu espacio
+                  </button>
+                </Visor3D>
+                <span className="pointer-events-none absolute bottom-3.5 left-4 inline-flex items-center gap-2 text-[0.8125rem] text-tinta-2">
+                  <IconoGirar className="size-5" />
+                  Arrastrá para girar
+                </span>
+              </>
+            ) : (
+              typeof vista === "number" &&
+              fotos[vista] && (
+                // eslint-disable-next-line @next/next/no-img-element -- foto ya optimizada en WebP
+                <img
+                  key={fotos[vista].grande}
+                  src={fotos[vista].grande}
+                  alt={`${producto.nombre}, foto ${vista + 1} de ${fotos.length}`}
+                  decoding="async"
+                  className="absolute inset-0 size-full animate-[aparecer_260ms_ease-out] object-contain"
+                />
+              )
+            )}
+            <span className="dato pointer-events-none absolute top-3 left-3 rounded-md bg-fondo/75 px-2 py-1 text-tinta backdrop-blur-sm">
+              {nombreCategoria(producto.categoria)}
             </span>
           </div>
+
+          {vistas.length > 1 && (
+            <ul className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+              {vistas.map((v) => {
+                const activa = v === vista;
+                return (
+                  <li key={v} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setVista(v)}
+                      aria-label={v === "3d" ? "Ver el modelo 3D" : `Ver la foto ${v + 1}`}
+                      aria-pressed={activa}
+                      className={`relative block size-16 overflow-hidden rounded-lg bg-panel transition-[box-shadow,transform,opacity] duration-200 ease-salida active:scale-[0.95] sm:size-[4.5rem] ${
+                        activa
+                          ? "shadow-[inset_0_0_0_2px_var(--color-tinta)]"
+                          : "opacity-70 shadow-[inset_0_0_0_1.5px_var(--color-linea)] hover:opacity-100"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada */}
+                      <img
+                        src={v === "3d" ? rutaPoster(producto, colorId) : fotos[v].mini}
+                        alt=""
+                        loading="lazy"
+                        className={`size-full ${v === "3d" ? "object-contain p-1.5" : "object-cover"} ${activa ? "p-[2px]" : ""} rounded-lg`}
+                      />
+                      {v === "3d" && (
+                        <span className="dato absolute inset-x-0 bottom-0 bg-fondo/80 py-0.5 text-center text-[0.625rem] text-tinta">
+                          3D
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {vista === "3d" && modelosProvisorios && (
+            <p className="mt-2 text-[0.8125rem] text-tinta-2">
+              Modelo 3D de referencia: la forma de la pieza real es la de las fotos.
+            </p>
+          )}
         </div>
 
         {/* Datos y compra */}
         <div className="lg:py-4">
           <h1 className="titular titular-l">{producto.nombre}</h1>
-          <p className="mt-4 text-lg text-tinta-2">{producto.resumen}</p>
 
-          <p className="mt-6 text-[2rem] leading-none font-bold [font-stretch:112%]">
-            {precio(producto.precio)}
-          </p>
+          {conPrecio ? (
+            <p className="mt-6 text-[2rem] leading-none font-bold [font-stretch:112%]">
+              {precio(producto.precio!)}
+            </p>
+          ) : (
+            <p className="mt-6 text-xl font-semibold">Precio a consultar</p>
+          )}
           <div className="mt-3">
             <EstadoStock producto={producto} detalle />
           </div>
 
-          <div className="mt-8">
-            <SelectorColor
-              nombre={`color-${producto.slug}`}
-              colores={colores}
-              elegido={color.id}
-              alElegir={setColor}
-            />
-          </div>
+          {conSelector && colorActual && (
+            <div className="mt-8">
+              <SelectorColor
+                nombre={`color-${producto.slug}`}
+                colores={colores}
+                elegido={colorId}
+                alElegir={(c) => elegirColor(c.id)}
+              />
+            </div>
+          )}
 
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Cantidad
-              valor={cantidad}
-              maximo={maximo}
-              etiqueta={`Cantidad de ${producto.nombre}`}
-              alCambiar={setCantidad}
-            />
-            <button
-              ref={botonPrincipal}
-              type="button"
-              onClick={agregarAlCarrito}
-              className="boton boton-rojo flex-1 basis-44"
-            >
-              {textoBoton}
-            </button>
+          {producto.opcion && (
+            <div className="mt-8">
+              <SelectorOpcion
+                nombre={`opcion-${producto.slug}`}
+                opcion={producto.opcion}
+                elegido={opcionId}
+                alElegir={elegirOpcion}
+              />
+              <p className="mt-2 text-[0.875rem] text-tinta-2">El precio es el mismo con cualquiera.</p>
+            </div>
+          )}
+
+          <div ref={accionPrincipal} className="mt-8 flex flex-wrap gap-3">
+            {conPrecio ? (
+              <>
+                <Cantidad
+                  valor={cantidad}
+                  etiqueta={`Cantidad de ${producto.nombre}`}
+                  alCambiar={setCantidad}
+                />
+                <button type="button" onClick={agregarAlCarrito} className="boton boton-rojo flex-1 basis-44">
+                  {textoBoton}
+                </button>
+              </>
+            ) : (
+              <a
+                href={enlaceConsulta}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="boton boton-rojo w-full sm:w-auto"
+              >
+                Consultar precio por WhatsApp
+              </a>
+            )}
           </div>
           <p aria-live="polite" className="sr-only">
             {recienAgregada ? `${producto.nombre} agregada al carrito` : ""}
           </p>
 
-          <div className="mt-4 flex min-h-11 flex-wrap items-center gap-x-6 gap-y-1 text-[0.9375rem]">
-            {algoEnCarrito && (
-              <Link href="/carrito" className="enlace inline-flex items-center gap-1.5 font-semibold">
-                Ver el carrito <IconoFlecha className="size-4" />
-              </Link>
-            )}
-            <a
-              href={linkWhatsApp(mensajeConsulta(`${producto.nombre} (${producto.codigo})`))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="enlace text-tinta-2 hover:text-tinta"
-            >
-              Consultar por WhatsApp
-            </a>
-          </div>
+          {conPrecio && (
+            <div className="mt-4 flex min-h-11 flex-wrap items-center gap-x-6 gap-y-1 text-[0.9375rem]">
+              {algoEnCarrito && (
+                <Link href="/carrito" className="enlace inline-flex items-center gap-1.5 font-semibold">
+                  Ver el carrito <IconoFlecha className="size-4" />
+                </Link>
+              )}
+              <a
+                href={linkWhatsApp(mensajeConsulta(producto.nombre))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="enlace text-tinta-2 hover:text-tinta"
+              >
+                Consultar por WhatsApp
+              </a>
+            </div>
+          )}
 
           <p className="mt-9 max-w-[62ch] text-[1.0625rem] leading-relaxed text-tinta-2">
             {producto.descripcion}
           </p>
 
           <dl className="mt-9 border-t border-linea text-[0.9375rem]">
-            {[
-              ["Medidas", medidas(producto.medidas)],
-              ["Colores", colores.map((c) => c.nombre).join(", ")],
-              ["Categoría", producto.categorias.map(nombreCategoria).join(", ")],
-              ["Realidad aumentada", "Abrila desde el celular para verla en tu espacio, a tamaño real."],
-            ].map(([termino, dato]) => (
-              <div key={termino} className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
-                <dt className="text-tinta-2">{termino}</dt>
-                <dd>{dato}</dd>
+            {producto.medidas && (
+              <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
+                <dt className="text-tinta-2">Medidas</dt>
+                <dd>{medidas(producto.medidas)}</dd>
               </div>
-            ))}
+            )}
+            {!conSelector && colores.length > 0 && (
+              <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
+                <dt className="text-tinta-2">{colores.length > 1 ? "Colores" : "Color"}</dt>
+                <dd>
+                  <span className="flex flex-wrap gap-x-4 gap-y-1.5">
+                    {colores.map((c) => (
+                      <span key={c.id} className="inline-flex items-center gap-2">
+                        <span
+                          aria-hidden
+                          className="size-3.5 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.25)]"
+                          style={{ backgroundColor: c.hex }}
+                        />
+                        {c.nombre}
+                      </span>
+                    ))}
+                  </span>
+                  {colores.length > 1 && (
+                    <span className="mt-1.5 block text-tinta-2">
+                      Combinación única: {coloresEnTexto}.
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )}
+            {colores.length === 0 && (
+              <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
+                <dt className="text-tinta-2">Colores</dt>
+                <dd>Consultá los colores disponibles por WhatsApp.</dd>
+              </div>
+            )}
+            <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
+              <dt className="text-tinta-2">Categoría</dt>
+              <dd>{nombreCategoria(producto.categoria)}</dd>
+            </div>
+            {producto.modelo && (
+              <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
+                <dt className="text-tinta-2">Realidad aumentada</dt>
+                <dd>Desde el celular, abrí la vista 3D para verla en tu espacio, a tamaño real.</dd>
+              </div>
+            )}
           </dl>
         </div>
       </div>
 
-      {/* Barra de compra fija, solo en celular */}
+      {/* Barra fija, solo en celular */}
       <div
         inert={!barraVisible}
         className={`fixed inset-x-0 bottom-0 z-40 border-t border-linea bg-fondo/92 backdrop-blur-md transition-transform duration-300 ease-panel lg:hidden ${
@@ -196,13 +364,27 @@ export function FichaProducto({ producto }: { producto: Producto }) {
         <div className="ancho flex items-center gap-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[0.8125rem] text-tinta-2">
-              {producto.nombre} · {color.nombre}
+              {producto.nombre}
+              {variante ? ` · ${variante}` : ""}
             </p>
-            <p className="text-lg leading-tight font-bold">{precio(producto.precio * cantidad)}</p>
+            <p className="text-lg leading-tight font-bold">
+              {conPrecio ? precio(producto.precio! * cantidad) : "Precio a consultar"}
+            </p>
           </div>
-          <button type="button" onClick={agregarAlCarrito} className="boton boton-rojo shrink-0">
-            {textoBoton}
-          </button>
+          {conPrecio ? (
+            <button type="button" onClick={agregarAlCarrito} className="boton boton-rojo shrink-0">
+              {textoBoton}
+            </button>
+          ) : (
+            <a
+              href={enlaceConsulta}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="boton boton-rojo shrink-0"
+            >
+              Consultar
+            </a>
+          )}
         </div>
       </div>
     </>

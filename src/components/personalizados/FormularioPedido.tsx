@@ -13,7 +13,7 @@ const TAMANOS = [
 ];
 
 const campo =
-  "mt-2 block min-h-14 w-full appearance-none rounded-lg bg-panel px-4 py-3.5 text-[1.0625rem] text-tinta shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-shadow duration-200 placeholder:text-tinta-2/70 hover:shadow-[inset_0_0_0_1.5px_var(--color-tinta-2)] focus:shadow-[inset_0_0_0_1.5px_var(--color-azul-claro)] focus:outline-none aria-invalid:shadow-[inset_0_0_0_1.5px_var(--color-rojo-vivo)]";
+  "mt-2 block min-h-14 w-full appearance-none rounded-lg bg-panel px-4 py-3.5 text-[1.0625rem] text-tinta shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-shadow duration-200 placeholder:text-tinta-2/70 hover:shadow-[inset_0_0_0_1.5px_var(--color-tinta-2)] focus:shadow-[inset_0_0_0_1.5px_var(--color-tinta)] focus:outline-none aria-invalid:shadow-[inset_0_0_0_1.5px_var(--color-rojo-vivo)]";
 /** Flecha propia para los desplegables, en el mismo trazo que el resto de los íconos. */
 const desplegable = `${campo} desplegable cursor-pointer pr-11`;
 const etiqueta = "block text-[0.9375rem] font-medium";
@@ -136,7 +136,7 @@ export function FormularioPedido() {
         ) : (
           <label
             htmlFor={`${id}-foto`}
-            className="mt-2 flex min-h-24 cursor-pointer items-center gap-4 rounded-lg border-[1.5px] border-dashed border-tinta-2/45 px-4 py-4 text-tinta-2 transition-colors duration-200 peer-focus-visible:border-azul-claro hover:border-tinta-2 hover:text-tinta"
+            className="mt-2 flex min-h-24 cursor-pointer items-center gap-4 rounded-lg border-[1.5px] border-dashed border-tinta-2/45 px-4 py-4 text-tinta-2 transition-colors duration-200 peer-focus-visible:border-tinta hover:border-tinta-2 hover:text-tinta"
           >
             <IconoImagen className="size-7 shrink-0" />
             <span className="text-[0.9375rem]">

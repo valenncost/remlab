@@ -1,5 +1,5 @@
 import { negocio } from "@/data/tienda";
-import { buscarProducto, colorPorId } from "./catalogo";
+import { buscarProducto, colorPorId, nombreDeOpcion } from "./catalogo";
 import { precio } from "./formato";
 import type { LineaCarrito } from "./carrito";
 
@@ -13,17 +13,33 @@ export function mensajeConsulta(nombreProducto: string): string {
   return `Hola ${negocio.nombre}, quería consultar por: ${nombreProducto}.`;
 }
 
-export function mensajePedido(lineas: LineaCarrito[]): string {
+export function mensajeConsultaPrecio(nombreProducto: string): string {
+  return `Hola ${negocio.nombre}, quería consultar precio y disponibilidad de: ${nombreProducto}.`;
+}
+
+export type Entrega = "envio" | "retiro";
+
+export const TEXTO_ENTREGA: Record<Entrega, string> = {
+  envio: `Envío por ${negocio.envios.empresa} (a coordinar por WhatsApp)`,
+  retiro: `${negocio.retiro.publico} (${negocio.retiro.costo.toLowerCase()})`,
+};
+
+export function mensajePedido(lineas: LineaCarrito[], entrega: Entrega): string {
   let total = 0;
   const detalle = lineas.flatMap((linea) => {
     const producto = buscarProducto(linea.slug);
-    if (!producto) return [];
-    const color = colorPorId(linea.color)?.nombre ?? linea.color;
+    if (!producto || producto.precio === null) return [];
     const subtotal = producto.precio * linea.cantidad;
     total += subtotal;
-    return [
-      `• ${linea.cantidad} × ${producto.nombre} (${producto.codigo}), color ${color}: ${precio(subtotal)}`,
-    ];
+
+    const variantes: string[] = [];
+    if (linea.color) variantes.push(`color ${colorPorId(linea.color)?.nombre ?? linea.color}`);
+    if (linea.opcion && producto.opcion) {
+      const valor = nombreDeOpcion(producto, linea.opcion) ?? linea.opcion;
+      variantes.push(`${producto.opcion.nombre.toLowerCase()} ${valor.toLowerCase()}`);
+    }
+    const extra = variantes.length ? `, ${variantes.join(", ")}` : "";
+    return [`• ${linea.cantidad} × ${producto.nombre}${extra}: ${precio(subtotal)}`];
   });
 
   return [
@@ -32,8 +48,11 @@ export function mensajePedido(lineas: LineaCarrito[]): string {
     ...detalle,
     "",
     `Total sin envío: ${precio(total)}`,
+    `Entrega: ${TEXTO_ENTREGA[entrega]}`,
     "",
-    "¿Me pasan el costo de envío y cómo pagar?",
+    entrega === "envio"
+      ? "¿Me pasan el costo del envío y cómo pagar?"
+      : "¿Me confirman el pedido y cómo pagar?",
   ].join("\n");
 }
 

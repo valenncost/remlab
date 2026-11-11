@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------
    Tokens de marca REMLAB. Se usan como clases de Tailwind:
-   bg-fondo, text-tinta, border-linea, bg-rojo, text-azul-claro, etc.
+   bg-fondo, text-tinta, border-linea, bg-rojo, text-tinta-2, etc.
    ------------------------------------------------------------------ */
 @theme {
   --color-fondo: #090a0c;
@@ -13,8 +13,6 @@
   --color-tinta-2: #a9adb5;
   --color-rojo: #e5262b;
   --color-rojo-vivo: #f4393e;
-  --color-azul: #2f6bff;
-  --color-azul-claro: #86abff;
 
   --font-sans: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
   --font-mono: var(--font-martian), ui-monospace, "SF Mono", Menlo, monospace;
@@ -50,12 +48,12 @@ body {
 }
 
 ::selection {
-  background: var(--color-azul);
+  background: var(--color-rojo);
   color: #fff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-azul-claro);
+  outline: 2px solid var(--color-tinta);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -63,7 +61,7 @@ body {
 input,
 textarea,
 select {
-  caret-color: var(--color-azul-claro);
+  caret-color: var(--color-rojo-vivo);
 }
 
 /* ---------- Tipografía ---------- */

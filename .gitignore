@@ -44,3 +44,6 @@ next-env.d.ts
 .playwright-mcp/
 .impeccable/questions/
 *.tsbuildinfo
+
+# material del cliente (fotos originales): no se sube
+/material/

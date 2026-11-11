@@ -1,17 +1,21 @@
 import type { Medidas } from "./tipos";
 
-const pesos = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  maximumFractionDigits: 0,
-});
-
-/** 7500 → "$ 7.500" */
+/** 49990 → "$49.990" */
 export function precio(valor: number): string {
-  return pesos.format(valor);
+  return `$${String(Math.round(valor)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 }
 
-/** { ancho: 62, alto: 18, profundidad: 54 } → "62 × 54 × 18 mm" (ancho × profundidad × alto) */
+/** Precio del producto, o "Consultar precio" si todavía no tiene. */
+export function precioOConsulta(valor: number | null): string {
+  return valor === null ? "Consultar precio" : precio(valor);
+}
+
+/** [10, 9, 10] → "10 × 9 × 10 cm" */
 export function medidas(m: Medidas): string {
-  return `${m.ancho} × ${m.profundidad} × ${m.alto} mm`;
+  return `${m.join(" × ")} cm`;
+}
+
+/** 1 → "1 día", 2 → "2 días" */
+export function dias(n: number): string {
+  return `${n} ${n === 1 ? "día" : "días"}`;
 }

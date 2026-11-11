@@ -1,10 +1,4 @@
-export type CategoriaId =
-  | "decoracion"
-  | "lamparas"
-  | "fidgets"
-  | "llaveros"
-  | "escritorio"
-  | "regalos";
+export type CategoriaId = "decoracion" | "lamparas" | "fidgets" | "escritorio";
 
 export interface Categoria {
   id: CategoriaId;
@@ -18,46 +12,54 @@ export interface Filamento {
   hex: string;
 }
 
-export interface Medidas {
-  /** Milímetros. */
-  ancho: number;
-  alto: number;
-  profundidad: number;
-}
+/** Centímetros, en este orden: ancho × profundidad × alto. */
+export type Medidas = [ancho: number, profundidad: number, alto: number];
 
-export type Disponibilidad = "en-stock" | "a-pedido";
+/**
+ * "stock-y-pedido": hay unidades listas y también se imprime a pedido.
+ * "a-pedido": solo se imprime cuando se pide.
+ * "a-consultar": todavía no está definido; se consulta por WhatsApp.
+ */
+export type Disponibilidad = "stock-y-pedido" | "a-pedido" | "a-consultar";
+
+/** Una elección extra que no es de color (por ejemplo, luz cálida o fría). */
+export interface OpcionProducto {
+  nombre: string;
+  valores: { id: string; nombre: string; hex?: string }[];
+}
 
 export interface Producto {
   /** Va en la dirección de la página: /producto/<slug>. Sin espacios ni acentos. */
   slug: string;
-  /** Número de catálogo. */
-  codigo: string;
   nombre: string;
-  /** La primera es la principal. */
-  categorias: CategoriaId[];
-  /** Pesos argentinos, sin centavos. */
-  precio: number;
-  /** Ids de la lista `filamentos`. El primero es el que se muestra por defecto. */
+  categoria: CategoriaId;
+  /**
+   * Pesos argentinos, sin centavos. `null` = precio a consultar: la página
+   * muestra "Consultar precio" y el botón abre WhatsApp en vez del carrito.
+   */
+  precio: number | null;
+  /**
+   * "elegir": el cliente elige entre varios colores y el modelo 3D cambia en vivo.
+   * "fijo": un solo color o una combinación única; se muestra como dato, sin selector.
+   */
+  colorModo: "elegir" | "fijo";
+  /** Ids de la lista `filamentos`. Vacío = colores a consultar. */
   colores: string[];
-  medidas: Medidas;
+  medidas?: Medidas;
   disponibilidad: Disponibilidad;
-  /** Unidades listas para enviar. Solo para piezas en stock. */
-  stock?: number;
-  /** Cuánto tarda en salir el pedido. */
-  demora: string;
-  /** Una línea para la tarjeta del catálogo. */
-  resumen: string;
+  /** Días que tarda en salir el pedido. */
+  demoraDias?: number;
   descripcion: string;
-  /** Pieza estrella: aparece en el inicio. */
+  /** Pieza estrella: aparece destacada en el inicio. */
   estrella: boolean;
-  /** Ruta al GLB dentro de /public. */
-  modelo: string;
-}
-
-export interface ZonaEnvio {
-  zona: string;
-  costo: string;
-  demora: string;
+  /**
+   * Cantidad de fotos del producto. Los archivos están en /public/fotos como
+   * <slug>-1.webp, <slug>-2.webp… (los arma `npm run fotos`).
+   */
+  fotos: number;
+  /** Ruta al GLB dentro de /public. Sin modelo, la página muestra solo fotos. */
+  modelo?: string;
+  opcion?: OpcionProducto;
 }
 
 export interface Negocio {
@@ -65,10 +67,24 @@ export interface Negocio {
   frase: string;
   dominio: string;
   descripcion: string;
-  /** Número completo con código de país, solo dígitos. Ej: 5491112345678 */
+  nosotros: string;
+  /** Número completo con código de país y el 9, solo dígitos. */
   whatsapp: string;
+  /** Cómo se muestra el número. */
+  whatsappVisible: string;
   /** Usuario de Instagram, sin @. */
   instagram: string;
-  envios: ZonaEnvio[];
-  mediosDePago: string[];
+  mail: string;
+  atencion: string;
+  envios: { empresa: string; alcance: string; costo: string };
+  retiro: { publico: string; costo: string };
+  mediosDePago: { nombre: string; nota?: string }[];
+  cambios: string;
+  personalizados: {
+    hacen: string[];
+    cotizanPor: string[];
+    /** Pesos argentinos. */
+    desde: number;
+    entrega: string;
+  };
 }

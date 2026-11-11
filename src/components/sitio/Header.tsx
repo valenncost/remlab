@@ -10,6 +10,7 @@ import { Logo } from "./Logo";
 const ENLACES = [
   { href: "/catalogo", texto: "Catálogo" },
   { href: "/personalizados", texto: "Personalizados" },
+  { href: "/#nosotros", texto: "Nosotros" },
   { href: "/#envios", texto: "Envíos" },
 ];
 

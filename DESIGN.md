@@ -4,7 +4,18 @@ Cómo se ve y se mueve la tienda, y por qué. Los valores viven en `src/app/glob
 
 ## La idea
 
-**El taller de noche.** La tienda es el lugar donde está la impresora: fondo casi negro, la máquina iluminada de rojo por un lado y de azul por el otro (los colores del logo), y la pieza como único objeto con color propio. En el inicio hay una impresora 3D de verdad en pantalla, y el scroll la hace imprimir una pieza capa por capa, en cámara rápida.
+**El taller de noche.** La tienda es el lugar donde está la impresora: fondo casi negro, la máquina bajo un foco de taller, con luz roja de un lado, y la pieza como único objeto con color propio.
+
+**El inicio fabrica la marca.** Hay una impresora 3D en pantalla (estructura abierta de perfiles de aluminio ranurados, la más común; sin la marca de ningún fabricante y con detalles en rojo). El scroll la hace imprimir el logo "RL" de REMLAB capa por capa: la R en rojo y la L en blanco, como en el logo. Al terminar, el logo se despega de la cama y se puede girar. Los productos vienen después, más abajo.
+
+Reglas de esa escena:
+
+- La cámara casi no gira: se acerca despacio, como en un timelapse.
+- La pieza sube de a una capa (72 capas de 1 mm) y el pico la recorre de punta a punta; la capa recién puesta se ve más viva.
+- El tablero y la pantalla de la impresora muestran lo que realmente se ve (capa y porcentaje). No hay tiempos ni medidas inventadas.
+- El recorrido dura dos pantallas y media de scroll, no más.
+
+Marca: **rojo y negro**. La interfaz no usa azul; el único azul que aparece es el de los acentos del propio logo.
 
 Lo que se evita a propósito: brillos de neón, degradés en el texto, tarjetas con ícono + título + texto, y efectos que no muestran el producto.
 
@@ -12,30 +23,28 @@ Lo que se evita a propósito: brillos de neón, degradés en el texto, tarjetas 
 
 | Token | Valor | Uso |
 |---|---|---|
-| `fondo` | `#090a0c` | Fondo de toda la tienda |
+| `fondo` | `#090a0c` | Fondo de toda la tienda (negro) |
 | `panel` | `#101216` | Superficies: visor, tarjetas, resumen, pie |
 | `panel-alto` | `#171a1f` | Panel al pasar el mouse |
 | `linea` | `#272b32` | Divisores y bordes de campos |
 | `tinta` | `#f2f0ea` | Texto principal (blanco cálido, como PLA natural) |
 | `tinta-2` | `#a9adb5` | Texto secundario (contraste 8:1 sobre el fondo) |
-| `rojo` | `#e5262b` | **La acción principal**: comprar, pedir, enviar |
-| `rojo-vivo` | `#f4393e` | Rojo al pasar el mouse y mensajes de error |
-| `azul` | `#2f6bff` | Luz de la escena, selección de texto |
-| `azul-claro` | `#86abff` | Foco del teclado, progreso de la impresión |
+| `rojo` | `#e5262b` | **La acción principal**: comprar, pedir, enviar; la selección de texto |
+| `rojo-vivo` | `#f4393e` | Rojo al pasar el mouse, errores, cursor de los campos y avance de la impresión |
 
 Reglas:
 
-- El rojo es solo para la acción principal de cada pantalla. Una por pantalla.
-- El resto del color en pantalla es filamento: cada tono que se ve es un color que se puede elegir.
-- El estado se distingue por una marca, no por un color: punto lleno = en stock, aro vacío = a pedido.
-- Sin violeta: el rojo y el azul nunca se mezclan en un degradé.
+- El rojo es solo para la acción principal de cada pantalla y para pequeños acentos de marca. Una acción roja por pantalla.
+- El resto del color en pantalla es filamento: cada tono que se ve es un color real de un producto.
+- El foco del teclado es un aro blanco cálido.
+- El estado se distingue por una marca, no por un color: punto lleno = hay en stock, aro vacío = solo a pedido.
 
 ## Tipografía
 
 - **Archivo** (variable, con eje de ancho). Títulos en ancho 122 % y peso 800: se leen como la chapa de una máquina. Texto corriente en ancho normal.
-- **Martian Mono**, solo para datos y medidas: número de capa, reloj de impresión, código de catálogo (RL-001), pasos numerados. Nunca como adorno.
+- **Martian Mono**, solo para datos: número de capa, reloj de impresión, categoría de la pieza, pasos numerados. Nunca como adorno.
 
-Escala: `titular-xl` (hasta 96 px, títulos de página), `titular-l` (hasta 60 px, secciones y nombre de producto), `titular-m` (hasta 36 px). Texto corriente 16 a 18 px. Los títulos no pasan de unas 13 letras por línea.
+Escala: `titular-xl` (hasta 96 px, títulos de página), `titular-l` (hasta 60 px, secciones y nombre de producto), `titular-m` (hasta 36 px). Texto corriente 16 a 18 px.
 
 ## Forma y espacio
 
@@ -48,7 +57,8 @@ Escala: `titular-xl` (hasta 96 px, títulos de página), `titular-l` (hasta 60 p
 
 - El modelo 3D reemplaza a la foto. Flota sobre un panel oscuro con un halo suave detrás.
 - En tarjetas, la pieza gira solo cuando el mouse está encima (o, en celular, cuando la tarjeta está bien a la vista). Nunca giran todas a la vez.
-- En la página de producto se gira con el dedo, se acerca con pellizco y el selector de color la pinta en vivo.
+- En la página de producto se gira con el dedo, se acerca con pellizco y, si el producto tiene varios colores, el selector la pinta en vivo. La lámpara cambia entre luz cálida y fría.
+- Productos de un solo color o con combinación fija muestran los colores como dato, sin selector.
 - Antes de que cargue el 3D se ve una portada liviana en el mismo encuadre y color.
 
 ## Movimiento

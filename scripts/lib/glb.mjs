@@ -1,5 +1,5 @@
-// Convierte una "sopa de triángulos" en un GLB comprimido listo para la web.
-// Lo usan tanto los modelos de prueba como la conversión de STL reales.
+// Convierte "sopas de triángulos" en un GLB comprimido listo para la web.
+// Lo usan tanto los modelos de referencia como la conversión de STL reales.
 
 import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -82,53 +82,79 @@ export function normales(pos) {
   return salida;
 }
 
-/** Centra la pieza en X y Z y la apoya sobre el piso (Y = 0). Modifica `pos`. */
-export function apoyarEnElPiso(pos) {
+/**
+ * Centra el conjunto de partes en X y Z y lo apoya sobre el piso (Y = 0).
+ * Modifica los arreglos. Devuelve el tamaño total.
+ * @param {Float32Array[]} listas
+ */
+export function apoyarEnElPiso(listas) {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < pos.length; i += 3) {
-    for (let e = 0; e < 3; e++) {
-      if (pos[i + e] < min[e]) min[e] = pos[i + e];
-      if (pos[i + e] > max[e]) max[e] = pos[i + e];
+  for (const pos of listas) {
+    for (let i = 0; i < pos.length; i += 3) {
+      for (let e = 0; e < 3; e++) {
+        if (pos[i + e] < min[e]) min[e] = pos[i + e];
+        if (pos[i + e] > max[e]) max[e] = pos[i + e];
+      }
     }
   }
   const dx = (min[0] + max[0]) / 2, dz = (min[2] + max[2]) / 2;
-  for (let i = 0; i < pos.length; i += 3) {
-    pos[i] -= dx;
-    pos[i + 1] -= min[1];
-    pos[i + 2] -= dz;
+  for (const pos of listas) {
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] -= dx;
+      pos[i + 1] -= min[1];
+      pos[i + 2] -= dz;
+    }
   }
   return { ancho: max[0] - min[0], alto: max[1] - min[1], profundidad: max[2] - min[2] };
 }
 
 /**
- * Escribe un GLB con un único material "filamento", soldado y comprimido con Draco.
- * @param {Float32Array} pos Triángulos en METROS, con Y hacia arriba.
+ * Escribe un GLB con materiales por nombre, soldado y comprimido con Draco.
+ * @param {Float32Array | {material: string, pos: Float32Array}[]} partes
+ *   Triángulos en METROS, con Y hacia arriba. Un solo arreglo = una sola pieza
+ *   con el material "filamento".
  * @param {string} destino Ruta del .glb
  */
-export async function escribirGLB(pos, destino, nombre = "pieza") {
-  const tamano = apoyarEnElPiso(pos);
+export async function escribirGLB(partes, destino, nombre = "pieza") {
+  const lista = ArrayBuffer.isView(partes) ? [{ material: MATERIAL, pos: partes }] : partes;
+  const tamano = apoyarEnElPiso(lista.map((p) => p.pos));
 
   const doc = new Document();
   const buffer = doc.createBuffer();
-  const material = doc
-    .createMaterial(MATERIAL)
-    .setBaseColorFactor([0.86, 0.85, 0.82, 1])
-    .setMetallicFactor(0)
-    .setRoughnessFactor(0.62);
-  const primitiva = doc
-    .createPrimitive()
-    .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(pos).setBuffer(buffer))
-    .setAttribute(
-      "NORMAL",
-      doc.createAccessor().setType("VEC3").setArray(normales(pos)).setBuffer(buffer),
-    )
-    .setMaterial(material);
-  doc.createScene(nombre).addChild(
-    doc.createNode(nombre).setMesh(doc.createMesh(nombre).addPrimitive(primitiva)),
-  );
+  const materiales = new Map();
+  const material = (nombreMaterial) => {
+    if (!materiales.has(nombreMaterial)) {
+      materiales.set(
+        nombreMaterial,
+        doc
+          .createMaterial(nombreMaterial)
+          .setBaseColorFactor([0.86, 0.85, 0.82, 1])
+          .setMetallicFactor(0)
+          .setRoughnessFactor(0.62)
+          .setDoubleSided(true),
+      );
+    }
+    return materiales.get(nombreMaterial);
+  };
 
-  const triangulos = pos.length / 9;
+  const malla = doc.createMesh(nombre);
+  let triangulos = 0;
+  for (const { material: nombreMaterial, pos } of lista) {
+    triangulos += pos.length / 9;
+    malla.addPrimitive(
+      doc
+        .createPrimitive()
+        .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(pos).setBuffer(buffer))
+        .setAttribute(
+          "NORMAL",
+          doc.createAccessor().setType("VEC3").setArray(normales(pos)).setBuffer(buffer),
+        )
+        .setMaterial(material(nombreMaterial)),
+    );
+  }
+  doc.createScene(nombre).addChild(doc.createNode(nombre).setMesh(malla));
+
   const pasos = [weld()];
   if (triangulos > MAX_TRIANGULOS) {
     await MeshoptSimplifier.ready;

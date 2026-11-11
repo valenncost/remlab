@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Pintura } from "@/lib/pintura";
 import { useSinMovimiento } from "@/lib/medios";
 
 /** Lo mínimo que usamos de la API de <model-viewer>. */
@@ -9,6 +10,7 @@ interface ElementoVisor extends HTMLElement {
     materials: {
       name: string;
       pbrMetallicRoughness: { setBaseColorFactor(color: string): void };
+      setEmissiveFactor(color: string): void;
     }[];
   };
   loaded: boolean;
@@ -24,12 +26,16 @@ function cargarLibreria() {
   return libreria;
 }
 
-function pintar(visor: ElementoVisor, hex: string) {
-  const materiales = visor.model?.materials ?? [];
-  const filamento = materiales.filter((m) => m.name === "filamento");
-  (filamento.length ? filamento : materiales).forEach((m) =>
-    m.pbrMetallicRoughness.setBaseColorFactor(hex),
-  );
+/** Aplica los colores del producto a las partes del modelo, según el nombre de cada material. */
+function pintar(visor: ElementoVisor, p: Pintura) {
+  const lista = visor.model?.materials ?? [];
+  const hayNombrados = lista.some((m) => m.name in p.materiales);
+  for (const m of lista) {
+    // Un modelo con otros nombres de material se pinta entero con el color único.
+    const hex = p.materiales[m.name] ?? (hayNombrados ? undefined : p.materiales["filamento"]);
+    if (hex) m.pbrMetallicRoughness.setBaseColorFactor(hex);
+    if (p.emision && m.name === "luz") m.setEmissiveFactor(p.emision);
+  }
 }
 
 interface Props {
@@ -37,8 +43,8 @@ interface Props {
   /** Imagen liviana que se ve mientras carga el 3D. */
   poster: string;
   alt: string;
-  /** Color del filamento en hexadecimal. */
-  color: string;
+  /** Colores de cada parte y brillo; salen de `pinturaDe()`. */
+  pintura: Pintura;
   /** "tarjeta": sin controles, gira cuando `girando`. "producto": girar, zoom y AR. */
   modo: "tarjeta" | "producto";
   girando?: boolean;
@@ -46,12 +52,13 @@ interface Props {
   children?: ReactNode;
 }
 
-export function Visor3D({ modelo, poster, alt, color, modo, girando = false, children }: Props) {
+export function Visor3D({ modelo, poster, alt, pintura, modo, girando = false, children }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const visor = useRef<ElementoVisor>(null);
   const [lista, setLista] = useState(false);
   const [cargado, setCargado] = useState(false);
   const sinMovimiento = useSinMovimiento();
+  const clave = JSON.stringify(pintura);
 
   // Monta el visor solo cuando se acerca a la pantalla.
   useEffect(() => {
@@ -75,18 +82,18 @@ export function Visor3D({ modelo, poster, alt, color, modo, girando = false, chi
     };
   }, []);
 
-  // Pinta el modelo al cargar y cada vez que cambia el color.
+  // Pinta el modelo al cargar y cada vez que cambia algo (color, luz).
   useEffect(() => {
     const el = visor.current;
     if (!lista || !el) return;
     const alCargar = () => {
-      pintar(el, color);
+      pintar(el, JSON.parse(clave) as Pintura);
       setCargado(true);
     };
     if (el.loaded) alCargar();
     el.addEventListener("load", alCargar);
     return () => el.removeEventListener("load", alCargar);
-  }, [lista, color]);
+  }, [lista, clave]);
 
   const comunes = {
     ref: visor,

@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
 import { FormularioPedido } from "@/components/personalizados/FormularioPedido";
+import { negocio } from "@/data/tienda";
+import { precio } from "@/lib/formato";
+
+const { personalizados } = negocio;
 
 export const metadata: Metadata = {
   title: "Piezas a medida",
-  description:
-    "Contanos tu idea o mandanos una foto de referencia y la convertimos en una pieza impresa en 3D. Regalos, repuestos, souvenirs y merchandising por cantidad.",
+  description: `Piezas personalizadas impresas en 3D: ${personalizados.hacen.join(", ").toLowerCase()}. Desde ${precio(personalizados.desde)}, entrega en ${personalizados.entrega}.`,
   alternates: { canonical: "/personalizados" },
 };
 
 const PASOS = [
   ["Contanos la idea", "Con una descripción alcanza. Si tenés una foto o un dibujo, mejor."],
-  ["Te pasamos precio y demora", "Por WhatsApp, antes de imprimir nada. Ajustamos tamaño y color con vos."],
-  ["La imprimimos y te la enviamos", "A tu casa, en cualquier parte del país."],
+  [
+    "Te cotizamos",
+    `Según las horas de impresión, los gramos de material y las horas de diseño. Desde ${precio(personalizados.desde)}.`,
+  ],
+  ["Te la entregamos", `En ${personalizados.entrega}, por envío o retiro en persona.`],
 ];
 
 export default function Personalizados() {
@@ -20,7 +26,7 @@ export default function Personalizados() {
       <div className="lg:sticky lg:top-[calc(var(--alto-header)+4rem)] lg:self-start">
         <h1 className="titular titular-l max-w-[12ch]">Si la imaginás, la imprimimos</h1>
         <p className="mt-6 max-w-[44ch] text-lg text-tinta-2">
-          Una pieza única, un repuesto que ya no se consigue o cien souvenirs iguales. Escribinos
+          Hacemos {personalizados.hacen.slice(0, -1).join(", ").toLowerCase()} y más. Escribinos
           qué necesitás y lo armamos juntos.
         </p>
         <ol className="mt-10 flex max-w-[30rem] flex-col">

@@ -1,15 +1,16 @@
-// Genera las portadas (posters) de cada producto, una por color:
-//   public/posters/<slug>-<color>.webp
+// Genera las portadas (posters) de los productos en public/posters/:
+//   <slug>-<color>.webp   productos con selector de color (una por color)
+//   <slug>.webp           el resto
 // Son las imágenes livianas que se ven mientras carga el modelo 3D, y las
 // miniaturas del carrito.
 //
 // Abre el Chrome o Edge instalado en la compu, carga cada GLB con el mismo
-// encuadre que usa la tienda, lo pinta con cada color del producto y guarda
-// la imagen con fondo transparente.
+// encuadre que usa la tienda, lo pinta igual que la tienda y guarda la imagen
+// con fondo transparente.
 //
 // Uso: npm run posters
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,9 +20,9 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SALIDA = path.join(RAIZ, "public", "posters");
 const LADO = 720;
 
-const { productos, filamentos } = await import(
-  pathToFileURL(path.join(RAIZ, "src", "data", "tienda.ts")).href
-);
+const aUrl = (...partes) => pathToFileURL(path.join(RAIZ, ...partes)).href;
+const { productos, filamentos } = await import(aUrl("src", "data", "tienda.ts"));
+const { pintura } = await import(aUrl("src", "lib", "pintura.ts"));
 
 const PAGINA = `<!doctype html><meta charset="utf-8">
 <style>html,body{margin:0;background:transparent}model-viewer{width:${LADO}px;height:${LADO}px;background:transparent;--poster-color:transparent}</style>
@@ -77,12 +78,13 @@ try {
   await pagina.evaluate(() => {
     customElements.get("model-viewer").dracoDecoderLocation = "/draco/";
   });
+  await rm(SALIDA, { recursive: true, force: true });
   await mkdir(SALIDA, { recursive: true });
 
   console.log("Portadas → public/posters/");
   let total = 0;
-  for (const producto of productos) {
-    // Carga el modelo una sola vez y saca una portada por cada color.
+  for (const producto of productos.filter((p) => p.modelo)) {
+    // Carga el modelo una sola vez.
     await pagina.evaluate(async (modelo) => {
       const visor = document.getElementById("v");
       await new Promise((listo, error) => {
@@ -94,28 +96,35 @@ try {
       await new Promise((r) => setTimeout(r, 700)); // deja asentar la sombra
     }, producto.modelo);
 
-    for (const id of producto.colores) {
-      const hex = filamentos[id]?.hex;
-      if (!hex) continue;
-      const base64 = await pagina.evaluate(async (color) => {
+    // Una portada por color si hay selector; una sola si no.
+    const variantes =
+      producto.colorModo === "elegir"
+        ? producto.colores.map((id) => ({ id, archivo: `${producto.slug}-${id}.webp` }))
+        : [{ id: null, archivo: `${producto.slug}.webp` }];
+
+    for (const { id, archivo } of variantes) {
+      const plan = pintura(producto, filamentos, id, null);
+      const base64 = await pagina.evaluate(async ({ materiales, emision }) => {
         const visor = document.getElementById("v");
-        const materiales = visor.model.materials;
-        const filamento = materiales.filter((m) => m.name === "filamento");
-        (filamento.length ? filamento : materiales).forEach((m) =>
-          m.pbrMetallicRoughness.setBaseColorFactor(color),
-        );
+        const lista = visor.model.materials;
+        const hayNombrados = lista.some((m) => m.name in materiales);
+        for (const m of lista) {
+          const hex = materiales[m.name] ?? (hayNombrados ? undefined : materiales["filamento"]);
+          if (hex) m.pbrMetallicRoughness.setBaseColorFactor(hex);
+          if (emision && m.name === "luz") m.setEmissiveFactor(emision);
+        }
         await new Promise((r) => setTimeout(r, 180));
         const blob = await visor.toBlob({ mimeType: "image/webp", qualityArgument: 0.88, idealAspect: false });
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let binario = "";
         for (const b of bytes) binario += String.fromCharCode(b);
         return btoa(binario);
-      }, hex);
+      }, plan);
       const datos = Buffer.from(base64, "base64");
       total += datos.length;
-      await writeFile(path.join(SALIDA, `${producto.slug}-${id}.webp`), datos);
+      await writeFile(path.join(SALIDA, archivo), datos);
     }
-    console.log(`  ${producto.slug}: ${producto.colores.length} colores`);
+    console.log(`  ${producto.slug}: ${variantes.length} ${variantes.length === 1 ? "portada" : "portadas"}`);
   }
   console.log(`Listo: ${(total / 1024).toFixed(0)} KB en total.`);
 } finally {

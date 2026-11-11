@@ -1,19 +1,26 @@
-// Genera los modelos 3D DE PRUEBA en public/models/.
-// Son formas simples hechas por código, a tamaño real (así el AR las muestra
-// del tamaño correcto). Se reemplazan por los STL reales con `npm run modelos`.
+// Genera los modelos 3D DE REFERENCIA de los ocho productos en public/models/.
+// Son formas simples hechas por código, al tamaño real de cada producto (así
+// el AR las muestra del tamaño correcto). NO son los productos reales: se
+// reemplazan con `npm run modelos` cuando estén los STL.
+//
+// Los nombres de material siguen la convención de src/lib/pintura.ts:
+//   filamento       pieza entera, color elegido o color único
+//   filamento-1..3  partes de una combinación fija
+//   luz             parte que brilla (lámpara)
 //
 // Uso: npm run modelos:prueba
 
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { escribirGLB } from "./lib/glb.mjs";
 
 const DESTINO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public", "models");
 const TAU = Math.PI * 2;
+const GRADOS = Math.PI / 180;
 
 // --- Constructores de mallas (todo en milímetros, Y hacia arriba) -----------
 
-/** Junta triángulos sueltos. */
 class Malla {
   t = [];
   tri(a, b, c) {
@@ -29,36 +36,19 @@ class Malla {
     }
     return this;
   }
-  /** Gira alrededor del eje Y. */
-  girar(angulo) {
+  /** Inclina alrededor del eje X (ángulo en radianes). */
+  rotarX(angulo) {
     const c = Math.cos(angulo), s = Math.sin(angulo);
     for (let i = 0; i < this.t.length; i += 3) {
-      const x = this.t[i], z = this.t[i + 2];
-      this.t[i] = x * c + z * s;
-      this.t[i + 2] = -x * s + z * c;
-    }
-    return this;
-  }
-  /** Acuesta la pieza: lo que apuntaba hacia arriba pasa a apuntar al frente. */
-  parar() {
-    for (let i = 0; i < this.t.length; i += 3) {
       const y = this.t[i + 1], z = this.t[i + 2];
-      this.t[i + 1] = -z;
-      this.t[i + 2] = y;
+      this.t[i + 1] = y * c - z * s;
+      this.t[i + 2] = y * s + z * c;
     }
     return this;
   }
   enMetros() {
     return Float32Array.from(this.t, (v) => v / 1000);
   }
-}
-
-/** Polígono regular en el plano XZ. */
-function poligono(lados, radio, giro = 0) {
-  return Array.from({ length: lados }, (_, i) => {
-    const a = giro + (i / lados) * TAU;
-    return [Math.cos(a) * radio, Math.sin(a) * radio];
-  });
 }
 
 /** Rectángulo con esquinas redondeadas en el plano XZ. */
@@ -79,14 +69,10 @@ function rectRedondeado(ancho, fondo, radio, pasos = 6) {
   return puntos;
 }
 
-/**
- * Extruye un contorno convexo del plano XZ hacia arriba, con bisel arriba y abajo.
- * `contorno` va en sentido antihorario visto desde arriba (eje Y).
- */
+/** Extruye un contorno convexo del plano XZ hacia arriba, con bisel arriba y abajo. */
 function extruir(contorno, alto, bisel = 0) {
   const m = new Malla();
   const centro = contorno.reduce(([x, z], [px, pz]) => [x + px, z + pz], [0, 0]).map((v) => v / contorno.length);
-  // Achica el contorno hacia su centro una distancia fija.
   const achicar = (d) =>
     contorno.map(([x, z]) => {
       const dx = x - centro[0], dz = z - centro[1];
@@ -120,7 +106,6 @@ function extruir(contorno, alto, bisel = 0) {
       );
     }
   }
-  // Tapas
   const [base] = anillos[0];
   const [tapa, yTapa] = anillos[anillos.length - 1];
   for (let i = 0; i < n; i++) {
@@ -134,6 +119,7 @@ function extruir(contorno, alto, bisel = 0) {
 /** Sólido de revolución alrededor del eje Y. `perfil`: puntos [radio, altura] de abajo hacia arriba. */
 function torno(perfil, segmentos = 48) {
   const m = new Malla();
+  const cero = (r) => r < 1e-6;
   const punto = ([r, y], s) => {
     const a = (s / segmentos) * TAU;
     return [Math.cos(a) * r, y, Math.sin(a) * r];
@@ -142,100 +128,176 @@ function torno(perfil, segmentos = 48) {
     for (let s = 0; s < segmentos; s++) {
       const a = punto(perfil[p], s), b = punto(perfil[p + 1], s);
       const c = punto(perfil[p + 1], s + 1), d = punto(perfil[p], s + 1);
-      if (perfil[p][0] === 0) m.tri(a, b, c);
-      else if (perfil[p + 1][0] === 0) m.tri(a, b, d);
+      if (cero(perfil[p][0])) m.tri(a, b, c);
+      else if (cero(perfil[p + 1][0])) m.tri(a, b, d);
       else m.quad(a, b, c, d);
     }
   }
   return m;
 }
 
-/** Arco de círculo como puntos de perfil [radio, altura]. Ángulos en grados desde el eje horizontal. */
-function arco(radio, centroY, desde, hasta, pasos = 16) {
+/** Arco de elipse como puntos de perfil [radio, altura]. Ángulos en grados. */
+function elipse(radio, semialto, centroY, desde, hasta, pasos = 16) {
   return Array.from({ length: pasos + 1 }, (_, i) => {
-    const a = ((desde + ((hasta - desde) * i) / pasos) * Math.PI) / 180;
-    return [Math.max(0, Math.cos(a) * radio), centroY + Math.sin(a) * radio];
+    const a = (desde + ((hasta - desde) * i) / pasos) * GRADOS;
+    return [Math.max(0, Math.cos(a) * radio), centroY + Math.sin(a) * semialto];
   });
 }
 
-/** Anillo (toro) acostado en el plano XZ. */
-function anillo(radio, grosor, segmentos = 36, lados = 12) {
+function trasladar(malla, desplazamiento) {
+  return new Malla().sumar(malla, desplazamiento);
+}
+
+/** Esfera de radio `radio` con el centro en `centro`. */
+const esfera = (radio, centro, pasos = 12, segmentos = 20) =>
+  trasladar(torno(elipse(radio, radio, 0, -90, 90, pasos), segmentos), centro);
+
+/** Cilindro entre dos puntos cualesquiera. */
+function tubo([x1, y1, z1], [x2, y2, z2], r, lados = 20) {
   const m = new Malla();
-  const punto = (i, j) => {
-    const a = (i / segmentos) * TAU, b = (j / lados) * TAU;
-    const r = radio + Math.cos(b) * grosor;
-    return [Math.cos(a) * r, Math.sin(b) * grosor, Math.sin(a) * r];
+  let dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+  const largo = Math.hypot(dx, dy, dz);
+  dx /= largo; dy /= largo; dz /= largo;
+  const a = Math.abs(dy) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let ux = dy * a[2] - dz * a[1], uy = dz * a[0] - dx * a[2], uz = dx * a[1] - dy * a[0];
+  const lu = Math.hypot(ux, uy, uz);
+  ux /= lu; uy /= lu; uz /= lu;
+  const vx = uy * dz - uz * dy, vy = uz * dx - ux * dz, vz = ux * dy - uy * dx;
+  const en = (x, y, z, i) => {
+    const ang = (i / lados) * TAU;
+    const c = Math.cos(ang) * r, s = Math.sin(ang) * r;
+    return [x + ux * c + vx * s, y + uy * c + vy * s, z + uz * c + vz * s];
   };
-  for (let i = 0; i < segmentos; i++) {
-    for (let j = 0; j < lados; j++) {
-      m.quad(punto(i, j), punto(i, j + 1), punto(i + 1, j + 1), punto(i + 1, j));
-    }
+  for (let i = 0; i < lados; i++) {
+    m.quad(en(x1, y1, z1, i), en(x2, y2, z2, i), en(x2, y2, z2, i + 1), en(x1, y1, z1, i + 1));
+    m.tri([x1, y1, z1], en(x1, y1, z1, i + 1), en(x1, y1, z1, i));
+    m.tri([x2, y2, z2], en(x2, y2, z2, i), en(x2, y2, z2, i + 1));
   }
   return m;
 }
 
-// --- Las siete piezas de prueba ---------------------------------------------
+/** Punto de una curva de Bézier cúbica en el plano XY. */
+function bezier(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  return [0, 1].map(
+    (e) => u ** 3 * p0[e] + 3 * u ** 2 * t * p1[e] + 3 * u * t ** 2 * p2[e] + t ** 3 * p3[e],
+  );
+}
+
+const F = "filamento";
+
+// --- Los ocho productos, al tamaño real (medidas en src/data/tienda.ts) -----
 
 const piezas = {
-  // Hexágono biselado con un disco giratorio al centro.
-  "fidget-hexagonal": () =>
-    extruir(poligono(6, 31), 14, 2.5).sumar(extruir(poligono(40, 13), 4, 1.2), [0, 14, 0]),
+  // 15 × 15 × 15 cm: base baja y esfera que brilla.
+  "lampara-de-luna": () => [
+    {
+      material: F,
+      malla: torno([[0, 0], [54, 0], [56, 4], [56, 14], [50, 20], [44, 20]], 64),
+    },
+    { material: "luz", malla: torno(elipse(74, 74, 76, -50, 90, 36), 72) },
+  ],
 
-  // Ocho cubos de 19 mm con 2 mm de luz entre ellos.
-  "cubo-infinito": () => {
+  // 10 × 10 × 9 cm: gajos abajo, cáscara arriba y una hojita.
+  mandarina: () => [
+    { material: "filamento-1", malla: torno(elipse(50, 42, 46, 0, 90, 18), 48) },
+    { material: "filamento-2", malla: torno(elipse(48, 44, 46, -90, 0, 18), 48) },
+    {
+      material: "filamento-3",
+      malla: new Malla()
+        .sumar(extruir(rectRedondeado(30, 12, 5), 3, 0.8), [9, 85.5, 0])
+        .sumar(tubo([0, 84, 0], [0, 88.5, 0], 3.2, 12)),
+    },
+  ],
+
+  // 12 × 10 × 13 cm: base, columna y almohadilla redonda.
+  "soporte-para-reloj": () => [
+    {
+      material: F,
+      malla: new Malla()
+        .sumar(extruir(rectRedondeado(120, 100, 10), 10, 2.5))
+        .sumar(tubo([0, 8, -8], [0, 112, -8], 21, 28))
+        .sumar(torno([[0, 106], [42, 106], [45, 118], [42, 130], [0, 130]], 48), [0, 0, -8]),
+    },
+  ],
+
+  // 25 × 25 × 23 cm: tres niveles que se achican, con placa en contraste.
+  "exhibidor-de-perfumes": () => {
+    const chocolate = new Malla();
+    const crema = new Malla();
+    [[250, 0], [190, 76], [130, 152]].forEach(([lado, y]) => {
+      chocolate.sumar(extruir(rectRedondeado(lado, lado, 9), 70, 3), [0, y, 0]);
+      crema.sumar(extruir(rectRedondeado(lado - 16, lado - 16, 7), 6, 1.5), [0, y + 70, 0]);
+    });
+    return [
+      { material: "filamento-1", malla: chocolate },
+      { material: "filamento-2", malla: crema },
+    ];
+  },
+
+  // 28 × 18 × 23 cm: cuenco para utensilios, cuello curvo y cabeza.
+  "cisne-para-cocina": () => {
     const m = new Malla();
-    const cubo = extruir(rectRedondeado(19, 19, 2.2, 3), 19, 1.6);
-    for (const x of [-10.5, 10.5]) for (const y of [0, 21]) for (const z of [-10.5, 10.5]) m.sumar(cubo, [x, y, z]);
-    return m;
+    m.sumar(torno([[0, 0], [72, 0], [88, 36], [90, 100], [84, 108], [76, 102], [76, 36], [0, 14]], 56));
+    m.sumar(tubo([-84, 62, 0], [-138, 98, 0], 15, 20));
+    m.sumar(esfera(15, [-138, 98, 0]));
+    const P = [[56, 96], [135, 100], [40, 168], [96, 206]];
+    const PASOS = 18;
+    for (let i = 0; i <= PASOS; i++) {
+      const t = i / PASOS;
+      const [x, y] = bezier(...P, t);
+      m.sumar(esfera(24 - 9 * t, [x, y, 0]));
+    }
+    const [cx, cy] = bezier(...P, 1);
+    m.sumar(esfera(17, [cx + 6, cy + 8, 0]));
+    m.sumar(tubo([cx + 18, cy + 8, 0], [cx + 40, cy + 3, 0], 6, 14));
+    return [{ material: F, malla: m }];
   },
 
-  // Tres eslabones triangulares en fila, el del medio invertido.
-  "fidget-cadena-triangular": () => {
+  // 22 × 16 × 27 cm: bandeja con maceta y cactus con dos brazos para colgar.
+  "cactus-organizador": () => {
+    const cactus = new Malla();
+    cactus.sumar(tubo([0, 58, 0], [0, 234, 0], 36, 28));
+    cactus.sumar(esfera(36, [0, 234, 0], 14, 28));
+    // brazo izquierdo
+    cactus.sumar(tubo([-30, 130, 0], [-92, 130, 0], 19, 20)).sumar(esfera(19, [-92, 130, 0]));
+    cactus.sumar(tubo([-92, 130, 0], [-92, 190, 0], 19, 20)).sumar(esfera(19, [-92, 190, 0]));
+    // brazo derecho
+    cactus.sumar(tubo([30, 108, 0], [86, 108, 0], 19, 20)).sumar(esfera(19, [86, 108, 0]));
+    cactus.sumar(tubo([86, 108, 0], [86, 164, 0], 19, 20)).sumar(esfera(19, [86, 164, 0]));
+    const base = new Malla()
+      .sumar(extruir(rectRedondeado(220, 160, 12), 12, 2.5))
+      .sumar(torno([[0, 12], [42, 12], [50, 60], [0, 60]], 40));
+    return [
+      { material: "filamento-1", malla: cactus },
+      { material: "filamento-2", malla: base },
+    ];
+  },
+
+  // 5 × 5 × 15 cm: diez segmentos articulados.
+  "choclo-articulado": () => {
     const m = new Malla();
-    const eslabon = (giro) => extruir(poligono(3, 19.5, giro), 12, 2);
-    m.sumar(eslabon(Math.PI / 2), [-31, 0, 0]);
-    m.sumar(eslabon(-Math.PI / 2), [0, 0, -3]);
-    m.sumar(eslabon(Math.PI / 2), [31, 0, 0]);
-    return m;
+    const radios = [17, 22, 25, 25, 25, 25, 25, 24, 21, 14];
+    radios.forEach((r, i) => m.sumar(torno(elipse(r, 7.5, 7.5 + i * 15, -90, 90, 8), 28)));
+    return [{ material: F, malla: m }];
   },
 
-  // Cuerpo de fantasma torneado, con un librito apoyado adelante.
-  "fantasma-leyendo": () => {
-    const cuerpo = torno([[0, 0], [33, 0], [35, 4], [31, 12], [30, 58], ...arco(30, 62, 8, 90, 14)]);
-    const libro = extruir(rectRedondeado(34, 24, 2, 2), 5, 1);
-    return cuerpo.sumar(libro, [0, 26, 34]);
-  },
-
-  // Chapa redondeada con el lomo del carpincho en relieve y la argolla.
-  "llavero-carpincho": () => {
-    const chapa = extruir(rectRedondeado(40, 28, 9), 3, 0.8);
-    const lomo = extruir(rectRedondeado(26, 15, 7), 2, 0.6);
-    const cabeza = extruir(rectRedondeado(12, 10, 4.5), 2, 0.6);
-    return chapa
-      .sumar(lomo, [-3, 3, 1])
-      .sumar(cabeza, [12, 3, -5])
-      .sumar(anillo(5, 1.1), [-22, 1.6, 0]);
-  },
-
-  // Esfera sobre una base baja.
-  "lampara-luna": () =>
-    torno([[0, 0], [44, 0], [46, 3], [46, 14], [40, 20], [22, 22]], 64).sumar(
-      torno(arco(58, 80, -78, 90, 30), 64),
-    ),
-
-  // Tres señaladores finitos con orejas, uno al lado del otro.
-  "senaladores-gatitos": () => {
-    const m = new Malla();
-    const cuerpo = extruir(rectRedondeado(24, 96, 5), 1.6, 0.4);
-    const oreja = extruir(poligono(3, 6.5, -Math.PI / 2), 1.6, 0.4);
-    const gatito = new Malla().sumar(cuerpo).sumar(oreja, [-6.5, 0, -51]).sumar(oreja, [6.5, 0, -51]);
-    for (const x of [-30, 0, 30]) m.sumar(gatito, [x, 0, 0]);
-    return m.parar();
-  },
+  // 10 × 9 × 10 cm: base, respaldo inclinado y tope delantero.
+  "soporte-de-celular": () => [
+    {
+      material: F,
+      malla: new Malla()
+        .sumar(extruir(rectRedondeado(100, 90, 8), 8, 2))
+        .sumar(extruir(rectRedondeado(80, 10, 3), 96, 1.5).rotarX(-15 * GRADOS), [0, 8, -22])
+        .sumar(extruir(rectRedondeado(80, 12, 3), 20, 1.5), [0, 8, 30]),
+    },
+  ],
 };
 
-console.log("Modelos de prueba → public/models/");
+console.log("Modelos de referencia → public/models/");
+await rm(DESTINO, { recursive: true, force: true });
 for (const [nombre, crear] of Object.entries(piezas)) {
-  await escribirGLB(crear().enMetros(), path.join(DESTINO, `${nombre}.glb`), nombre);
+  const partes = crear().map(({ material, malla }) => ({ material, pos: malla.enMetros() }));
+  await escribirGLB(partes, path.join(DESTINO, `${nombre}.glb`), nombre);
 }
 console.log("Listo. Para las portadas: npm run posters");

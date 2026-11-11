@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { FichaProducto } from "@/components/producto/FichaProducto";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
 import { negocio, productos } from "@/data/tienda";
-import { buscarProducto, nombreCategoria, rutaPoster } from "@/lib/catalogo";
+import { buscarProducto, miniatura, nombreCategoria } from "@/lib/catalogo";
 
 export function generateStaticParams() {
   return productos.map((p) => ({ slug: p.slug }));
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/producto/[slug]">
   if (!producto) return {};
   return {
     title: producto.nombre,
-    description: `${producto.resumen} ${producto.descripcion}`.slice(0, 155),
+    description: producto.descripcion.slice(0, 155),
     alternates: { canonical: `/producto/${producto.slug}` },
   };
 }
@@ -55,12 +55,11 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
   const producto = buscarProducto(slug);
   if (!producto) notFound();
 
-  const categoria = producto.categorias[0];
   const relacionados = productos
     .filter((p) => p.slug !== producto.slug)
     .sort(
       (a, b) =>
-        Number(b.categorias.includes(categoria)) - Number(a.categorias.includes(categoria)),
+        Number(b.categoria === producto.categoria) - Number(a.categoria === producto.categoria),
     )
     .slice(0, 4);
 
@@ -68,16 +67,16 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
     "@context": "https://schema.org",
     "@type": "Product",
     name: producto.nombre,
-    sku: producto.codigo,
     description: producto.descripcion,
-    image: `https://${negocio.dominio}${rutaPoster(producto)}`,
+    image: `https://${negocio.dominio}${miniatura(producto)}`,
     brand: { "@type": "Brand", name: negocio.nombre },
-    offers: {
+    // Sin precio cargado no se publica oferta (undefined no se escribe en el JSON).
+    offers: producto.precio === null ? undefined : {
       "@type": "Offer",
       price: producto.precio,
       priceCurrency: "ARS",
       availability:
-        producto.disponibilidad === "en-stock"
+        producto.disponibilidad === "stock-y-pedido"
           ? "https://schema.org/InStock"
           : "https://schema.org/PreOrder",
       url: `https://${negocio.dominio}/producto/${producto.slug}`,
@@ -99,10 +98,10 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
             /
           </span>
           <Link
-            href={`/catalogo?categoria=${categoria}`}
+            href={`/catalogo?categoria=${producto.categoria}`}
             className="enlace inline-flex min-h-11 items-center hover:text-tinta"
           >
-            {nombreCategoria(categoria)}
+            {nombreCategoria(producto.categoria)}
           </Link>
         </nav>
 

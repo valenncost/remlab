@@ -2,41 +2,27 @@ import Link from "next/link";
 import { HeroImpresion } from "@/components/inicio/HeroImpresion";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
 import { IconoFlecha } from "@/components/sitio/Iconos";
-import { Visor3D } from "@/components/visor/Visor3D";
-import { filamentos, negocio, piezaALaMedida, piezaDelInicio } from "@/data/tienda";
-import { buscarProducto, coloresDe, productosEstrella, rutaPoster } from "@/lib/catalogo";
-import { medidas, precio } from "@/lib/formato";
+import { negocio } from "@/data/tienda";
+import { productosEstrella } from "@/lib/catalogo";
+import { precio } from "@/lib/formato";
 import { linkWhatsApp } from "@/lib/whatsapp";
 
 const PASOS = [
   ["Nos contás la idea", "Con una descripción o una foto de referencia."],
-  ["Te pasamos precio y demora", "Por WhatsApp, antes de imprimir nada."],
-  ["Te llega a tu casa", "Impresa en el color que elegiste."],
+  ["Te cotizamos", "Según las horas de impresión, los gramos de material y las horas de diseño."],
+  ["Te la entregamos", `En ${negocio.personalizados.entrega}.`],
 ];
 
 export default function Inicio() {
   const estrellas = productosEstrella();
-  const pieza = buscarProducto(piezaDelInicio) ?? estrellas[0];
-  const ejemplo = buscarProducto(piezaALaMedida.slug) ?? estrellas[0];
-  const colorEjemplo = filamentos[piezaALaMedida.color] ?? coloresDe(ejemplo)[0];
+  const { personalizados } = negocio;
 
   return (
     <>
-      <HeroImpresion
-        frase={negocio.frase}
-        pieza={{
-          slug: pieza.slug,
-          codigo: pieza.codigo,
-          nombre: pieza.nombre,
-          precio: precio(pieza.precio),
-          medidas: medidas(pieza.medidas),
-          modelo: pieza.modelo,
-          colores: coloresDe(pieza),
-        }}
-      />
+      <HeroImpresion frase={negocio.frase} />
 
       {/* Piezas estrella */}
-      <section className="ancho py-20 lg:py-28">
+      <section id="piezas" className="ancho py-20 lg:py-28">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <h2 className="titular titular-l">Piezas estrella</h2>
           <Link
@@ -46,8 +32,8 @@ export default function Inicio() {
             Ver todo el catálogo <IconoFlecha className="size-4.5" />
           </Link>
         </div>
-        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-6">
-          {estrellas.slice(0, 4).map((producto) => (
+        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-6">
+          {estrellas.map((producto) => (
             <li key={producto.slug}>
               <TarjetaProducto producto={producto} />
             </li>
@@ -55,16 +41,60 @@ export default function Inicio() {
         </ul>
       </section>
 
+      {/* Nosotros */}
+      <section id="nosotros" className="border-t border-linea">
+        <div className="ancho grid gap-10 py-20 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-20 lg:py-28">
+          <div>
+            <h2 className="titular titular-l">Nosotros</h2>
+            <p className="mt-6 max-w-[24ch] text-[clamp(1.5rem,1.1rem+1.6vw,2.25rem)] leading-tight font-semibold [font-stretch:112%] text-balance">
+              {negocio.nosotros}
+            </p>
+          </div>
+          <div className="self-end">
+            <p className="text-lg text-tinta-2">{negocio.atencion}.</p>
+            <ul className="mt-4 flex flex-col text-[1.0625rem]">
+              <li>
+                <a
+                  href={linkWhatsApp()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="enlace inline-flex min-h-11 items-center"
+                >
+                  WhatsApp {negocio.whatsappVisible}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`https://www.instagram.com/${negocio.instagram}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="enlace inline-flex min-h-11 items-center"
+                >
+                  Instagram @{negocio.instagram}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`mailto:${negocio.mail}`}
+                  className="enlace inline-flex min-h-11 items-center break-all"
+                >
+                  {negocio.mail}
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       {/* A medida */}
       <section className="border-t border-linea">
-        <div className="ancho grid items-center gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28">
+        <div className="ancho grid gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28">
           <div>
             <h2 className="titular titular-l max-w-[14ch]">¿No está en el catálogo? La hacemos</h2>
             <p className="mt-5 max-w-[42ch] text-lg text-tinta-2">
-              Un regalo con nombre, un repuesto que no se consigue, llaveros con tu logo para un
-              evento. Si se puede dibujar, se puede imprimir.
+              Hacemos {personalizados.hacen.slice(0, -1).join(", ").toLowerCase()} y más.
             </p>
-            <ol className="mt-8 flex max-w-[30rem] flex-col">
+            <ol className="mt-8 flex max-w-[32rem] flex-col">
               {PASOS.map(([titulo, detalle], i) => (
                 <li key={titulo} className="grid grid-cols-[2.75rem_1fr] border-t border-linea py-4">
                   <span className="dato pt-1 text-tinta-2">{String(i + 1).padStart(2, "0")}</span>
@@ -79,55 +109,66 @@ export default function Inicio() {
               Pedir una pieza a medida
             </Link>
           </div>
-          <div className="relative mx-auto aspect-square w-full max-w-[34rem] overflow-hidden rounded-2xl bg-panel">
-            <div
-              aria-hidden
-              className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_45%,rgb(229_38_43/0.12),transparent_72%)]"
-            />
-            <Visor3D
-              modelo={ejemplo.modelo}
-              poster={rutaPoster(ejemplo, piezaALaMedida.color)}
-              alt={`${ejemplo.nombre}, ejemplo de pieza hecha a medida`}
-              color={colorEjemplo.hex}
-              modo="tarjeta"
-              girando
-            />
-          </div>
+          <dl className="self-center border-t border-linea">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 border-b border-linea py-6">
+              <dt className="text-lg text-tinta-2">Precio</dt>
+              <dd className="titular titular-m">Desde {precio(personalizados.desde)}</dd>
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 border-b border-linea py-6">
+              <dt className="text-lg text-tinta-2">Entrega</dt>
+              <dd className="titular titular-m">{personalizados.entrega}</dd>
+            </div>
+            <div className="py-6">
+              <dt className="text-lg text-tinta-2">Cotizamos según</dt>
+              <dd className="mt-3 flex flex-wrap gap-2">
+                {personalizados.cotizanPor.map((item) => (
+                  <span
+                    key={item}
+                    className="rounded-full px-4 py-2 text-[0.9375rem] shadow-[inset_0_0_0_1.5px_var(--color-linea)]"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          </dl>
         </div>
       </section>
 
-      {/* Envíos y pagos */}
+      {/* Envíos, retiro y pagos */}
       <section id="envios" className="border-t border-linea">
         <div className="ancho grid gap-12 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20 lg:py-28">
           <div>
-            <h2 className="titular titular-l max-w-[13ch]">Llega a tu casa, en todo el país</h2>
+            <h2 className="titular titular-l max-w-[12ch]">Envíos, retiro y pagos</h2>
             <p className="mt-5 max-w-[40ch] text-lg text-tinta-2">
-              Las piezas en stock salen en 24 horas. Las que se imprimen a pedido salen apenas
-              terminan, y te avisamos por WhatsApp.
+              {negocio.envios.alcance} Por {negocio.envios.empresa}. El costo depende de la
+              distancia.
             </p>
           </div>
           <div>
-            <h3 className="text-[0.9375rem] font-semibold text-tinta-2">Envíos</h3>
-            <dl className="mt-3 border-t border-linea">
-              {negocio.envios.map((e) => (
-                <div
-                  key={e.zona}
-                  className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 border-b border-linea py-4"
-                >
-                  <dt className="text-[1.0625rem] font-semibold">{e.zona}</dt>
-                  <dd className="text-right text-[1.0625rem]">{e.costo}</dd>
-                  <dd className="col-span-2 text-[0.9375rem] text-tinta-2">Llega en {e.demora}</dd>
-                </div>
-              ))}
+            <dl className="border-t border-linea">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1 border-b border-linea py-4">
+                <dt className="text-[1.0625rem] font-semibold">Envío por {negocio.envios.empresa}</dt>
+                <dd className="text-right text-[1.0625rem]">{negocio.envios.costo}</dd>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1 border-b border-linea py-4">
+                <dt className="text-[1.0625rem] font-semibold">{negocio.retiro.publico}</dt>
+                <dd className="text-right text-[1.0625rem]">{negocio.retiro.costo}</dd>
+              </div>
+              <div className="py-4">
+                <dt className="text-[1.0625rem] font-semibold">Cambios</dt>
+                <dd className="mt-1 text-[0.9375rem] text-tinta-2">{negocio.cambios}</dd>
+              </div>
             </dl>
-            <h3 className="mt-10 text-[0.9375rem] font-semibold text-tinta-2">Medios de pago</h3>
+            <h3 className="mt-8 text-[0.9375rem] font-semibold text-tinta-2">Medios de pago</h3>
             <ul className="mt-3 flex flex-wrap gap-2">
               {negocio.mediosDePago.map((medio) => (
                 <li
-                  key={medio}
+                  key={medio.nombre}
                   className="rounded-full px-4 py-2 text-[0.9375rem] shadow-[inset_0_0_0_1.5px_var(--color-linea)]"
                 >
-                  {medio}
+                  {medio.nombre}
+                  {medio.nota ? <span className="text-tinta-2"> · {medio.nota}</span> : null}
                 </li>
               ))}
             </ul>
