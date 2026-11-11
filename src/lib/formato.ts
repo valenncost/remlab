@@ -5,9 +5,9 @@ export function precio(valor: number): string {
   return `$${String(Math.round(valor)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 }
 
-/** Precio del producto, o "Consultar precio" si todavía no tiene. */
+/** Precio del producto, o "A confirmar" si todavía no tiene. */
 export function precioOConsulta(valor: number | null): string {
-  return valor === null ? "Consultar precio" : precio(valor);
+  return valor === null ? "A confirmar" : precio(valor);
 }
 
 /** [10, 9, 10] → "10 × 9 × 10 cm" */

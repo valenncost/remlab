@@ -30,7 +30,7 @@ Las fotos originales están en `material/fotos/` (no se suben a GitHub). Para la
 
 ### Productos que faltan completar
 
-Hay 19 productos que se sumaron a partir de las fotos (están al final de la lista, bajo el cartel "PRODUCTOS SUMADOS DESDE LAS FOTOS"). Tienen nombre, descripción y fotos, pero **les falta precio, colores, medidas, disponibilidad y demora**. Mientras `precio` sea `null`, la página dice "Consultar precio" y el botón abre WhatsApp en vez de sumar al carrito. Al cargarle el precio, el producto pasa a venderse como los demás.
+Hay 19 productos que se sumaron a partir de las fotos (están al final de la lista, bajo el cartel "PRODUCTOS SUMADOS DESDE LAS FOTOS"). Tienen nombre, descripción y fotos, pero **les falta precio, colores, medidas, disponibilidad y demora**. En la página, cada dato que falta aparece marcado "A confirmar". Mientras `precio` sea `null`, el botón abre WhatsApp en vez de sumar al carrito. Al cargarle el precio, el producto pasa a venderse como los demás.
 
 ## Modelos 3D
 

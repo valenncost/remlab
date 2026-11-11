@@ -4,7 +4,7 @@ import type { Producto } from "@/lib/tipos";
 const TEXTO: Record<Producto["disponibilidad"], string> = {
   "stock-y-pedido": "En stock y a pedido",
   "a-pedido": "A pedido",
-  "a-consultar": "Consultá disponibilidad",
+  "a-consultar": "Disponibilidad a confirmar",
 };
 
 /**

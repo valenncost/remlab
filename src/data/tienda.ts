@@ -243,8 +243,8 @@ export const productos: Producto[] = [
   // PRODUCTOS SUMADOS DESDE LAS FOTOS (no estaban en la lista con datos).
   // El nombre y la descripción salen de lo que se ve en las fotos.
   // FALTA COMPLETAR en cada uno: precio, colores, medidas, disponibilidad y demora.
-  // Mientras `precio` sea null, la página dice "Consultar precio" y el botón
-  // abre WhatsApp en vez de sumar al carrito.
+  // En la página, cada dato que falta aparece marcado "A confirmar". Mientras
+  // `precio` sea null, el botón abre WhatsApp en vez de sumar al carrito.
   // ---------------------------------------------------------------------------
   {
     slug: "caja-para-relojes",

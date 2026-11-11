@@ -22,6 +22,15 @@ import { linkWhatsApp, mensajeConsulta, mensajeConsultaPrecio } from "@/lib/what
 import { Cantidad } from "./Cantidad";
 import { EstadoStock } from "./EstadoStock";
 
+/** Marca de un dato que el negocio todavía no pasó. */
+function AConfirmar() {
+  return (
+    <span className="dato inline-block rounded-md border border-dashed border-tinta-2/60 px-2 py-1 text-tinta-2">
+      A confirmar
+    </span>
+  );
+}
+
 /** Qué se ve en el cuadro grande: una foto (por su número) o el modelo 3D. */
 type Vista = number | "3d";
 
@@ -225,7 +234,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
               {precio(producto.precio!)}
             </p>
           ) : (
-            <p className="mt-6 text-xl font-semibold">Precio a consultar</p>
+            <p className="mt-6 flex items-center gap-3 text-xl font-semibold">Precio <AConfirmar /></p>
           )}
           <div className="mt-3">
             <EstadoStock producto={producto} detalle />
@@ -304,12 +313,10 @@ export function FichaProducto({ producto }: { producto: Producto }) {
           </p>
 
           <dl className="mt-9 border-t border-linea text-[0.9375rem]">
-            {producto.medidas && (
-              <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
-                <dt className="text-tinta-2">Medidas</dt>
-                <dd>{medidas(producto.medidas)}</dd>
-              </div>
-            )}
+            <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
+              <dt className="text-tinta-2">Medidas</dt>
+              <dd>{producto.medidas ? medidas(producto.medidas) : <AConfirmar />}</dd>
+            </div>
             {!conSelector && colores.length > 0 && (
               <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
                 <dt className="text-tinta-2">{colores.length > 1 ? "Colores" : "Color"}</dt>
@@ -337,7 +344,17 @@ export function FichaProducto({ producto }: { producto: Producto }) {
             {colores.length === 0 && (
               <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
                 <dt className="text-tinta-2">Colores</dt>
-                <dd>Consultá los colores disponibles por WhatsApp.</dd>
+                <dd>
+                  <AConfirmar />
+                </dd>
+              </div>
+            )}
+            {!producto.demoraDias && (
+              <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
+                <dt className="text-tinta-2">Demora</dt>
+                <dd>
+                  <AConfirmar />
+                </dd>
               </div>
             )}
             <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
@@ -368,7 +385,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
               {variante ? ` · ${variante}` : ""}
             </p>
             <p className="text-lg leading-tight font-bold">
-              {conPrecio ? precio(producto.precio! * cantidad) : "Precio a consultar"}
+              {conPrecio ? precio(producto.precio! * cantidad) : "Precio a confirmar"}
             </p>
           </div>
           {conPrecio ? (
