@@ -1,0 +1,1 @@
+﻿Deja aca los archivos .stl. El nombre del archivo tiene que ser el slug del producto (ej: lampara-luna.stl). Despues corre: npm run modelos

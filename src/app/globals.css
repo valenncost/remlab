@@ -1,0 +1,267 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Tokens de marca REMLAB. Se usan como clases de Tailwind:
+   bg-fondo, text-tinta, border-linea, bg-rojo, text-azul-claro, etc.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-fondo: #090a0c;
+  --color-panel: #101216;
+  --color-panel-alto: #171a1f;
+  --color-linea: #272b32;
+  --color-tinta: #f2f0ea;
+  --color-tinta-2: #a9adb5;
+  --color-rojo: #e5262b;
+  --color-rojo-vivo: #f4393e;
+  --color-azul: #2f6bff;
+  --color-azul-claro: #86abff;
+
+  --font-sans: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-martian), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-ida-vuelta: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --breakpoint-xs: 26rem;
+}
+
+:root {
+  color-scheme: dark;
+  --alto-header: 4rem;
+}
+
+html {
+  background: var(--color-fondo);
+  scroll-padding-top: var(--alto-header);
+  scrollbar-color: var(--color-linea) var(--color-fondo);
+  scrollbar-width: thin;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-fondo);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-azul);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-azul-claro);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--color-azul-claro);
+}
+
+/* ---------- Tipografía ---------- */
+
+.titular {
+  font-stretch: 122%;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.titular-xl {
+  font-size: clamp(2.05rem, 0.35rem + 9.4vw, 6rem);
+}
+
+.titular-l {
+  font-size: clamp(2rem, 1.2rem + 3.4vw, 3.75rem);
+}
+
+.titular-m {
+  font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.25rem);
+  line-height: 1.05;
+}
+
+/* Datos y medidas: capas, milímetros, códigos de catálogo. */
+.dato {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  font-feature-settings: "zero";
+}
+
+/* ---------- Estructura ---------- */
+
+.ancho {
+  width: 100%;
+  max-width: 85rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+  .ancho {
+    padding-inline: 2.5rem;
+  }
+}
+
+/* ---------- Botones ---------- */
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  padding: 0 1.5rem;
+  border-radius: 0.5rem;
+  font-weight: 650;
+  font-size: 1rem;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 160ms var(--ease-salida),
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
+}
+
+.boton:active {
+  transform: scale(0.97);
+}
+
+.boton:disabled,
+.boton[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.boton-rojo {
+  background: var(--color-rojo);
+  color: #fff;
+}
+
+.boton-linea {
+  color: var(--color-tinta);
+  box-shadow: inset 0 0 0 1.5px var(--color-linea);
+  background: rgb(255 255 255 / 0.02);
+}
+
+.boton-chico {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .boton-rojo:hover {
+    background: var(--color-rojo-vivo);
+    box-shadow: 0 8px 24px -8px rgb(229 38 43 / 0.6);
+  }
+  .boton-linea:hover {
+    box-shadow: inset 0 0 0 1.5px var(--color-tinta);
+    background: rgb(255 255 255 / 0.06);
+  }
+}
+
+/* Link de texto con subrayado que se dibuja. */
+.enlace {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
+  padding-bottom: 2px;
+  transition: background-size 260ms var(--ease-salida);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .enlace:hover {
+    background-size: 100% 1.5px;
+  }
+}
+
+.enlace:focus-visible {
+  background-size: 100% 1.5px;
+}
+
+/* Flecha propia de los desplegables, con el mismo trazo que los íconos. */
+.desplegable {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9adb5' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1.5rem;
+}
+
+.desplegable option {
+  background: var(--color-panel-alto);
+  color: var(--color-tinta);
+}
+
+/* ---------- Visor 3D ---------- */
+
+model-viewer {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  --poster-color: transparent;
+  --progress-bar-color: transparent;
+  --progress-bar-height: 0px;
+}
+
+model-viewer::part(default-progress-bar) {
+  display: none;
+}
+
+/* ---------- Movimiento ---------- */
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bajar {
+  from {
+    transform: translateY(-110%);
+  }
+  to {
+    transform: translateY(240%);
+  }
+}
+
+@keyframes latir {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+.entra {
+  animation: subir 700ms var(--ease-salida) both;
+  animation-delay: calc(var(--orden, 0) * 70ms + 120ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entra {
+    animation: aparecer 300ms ease both;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
