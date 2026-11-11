@@ -10,7 +10,8 @@
     "modelos": "node scripts/stl-a-glb.mjs && npm run posters",
     "modelos:prueba": "node scripts/crear-glb-prueba.mjs && npm run posters",
     "posters": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/crear-posters.mjs",
-    "fotos": "node scripts/preparar-fotos.mjs"
+    "fotos": "node scripts/preparar-fotos.mjs",
+    "vista-previa": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/armar-vista-previa.mjs"
   },
   "dependencies": {
     "@google/model-viewer": "^4.4.0",

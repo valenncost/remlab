@@ -47,3 +47,6 @@ next-env.d.ts
 
 # material del cliente (fotos originales): no se sube
 /material/
+
+# vista previa para el cliente (se genera con npm run vista-previa)
+/vista-previa/
