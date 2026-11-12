@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Código de terceros y archivos generados:
+    "public/draco/**",
+    "vista-previa/**",
   ]),
 ]);
 

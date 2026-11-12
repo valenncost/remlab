@@ -51,8 +51,20 @@ Volvé a armar el ZIP (paso 1) y, en la app de Hostinger, elegí **Upload new fi
 
 Con esta opción, cada vez que subas cambios a `main` Hostinger vuelve a compilar y publicar solo.
 
+## Versión de Next.js: no subir de 16.2.x
+
+La tienda usa **Next.js 16.2.12** a propósito. El servidor de Hostinger tiene una versión vieja de la librería del sistema (glibc menor a 2.29) y el compilador de Next 16.3 en adelante necesita glibc 2.30, así que con esas versiones el deploy falla con este error:
+
+```
+/lib64/libm.so.6: version `GLIBC_2.29' not found
+Failed to load next.config.ts
+```
+
+Next 16.2.12 y anteriores piden glibc 2.17 y funcionan. Antes de actualizar Next, hay que confirmar que la versión nueva sea compatible con el servidor.
+
 ## Si algo falla
 
+- **El build falla con `GLIBC_2.29 not found`**: se subió una versión de Next más nueva que la 16.2.x. Ver la sección de arriba.
 - **El build falla por la versión de Node**: la tienda necesita Node 20.9 o superior. Elegí 22.
 - **El build falla al descargar las tipografías**: Next baja Archivo y Martian Mono de Google Fonts durante la compilación. Volvé a lanzar el deploy.
 - **El build queda en verde pero la app no responde**: revisá que el tipo de app sea Next.js y que la carpeta de salida sea `.next`.
