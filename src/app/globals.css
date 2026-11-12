@@ -37,8 +37,9 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* El negro de fondo lo pone <html>; el body queda transparente para que se vea
+   el fondo animado (FondoVivo), que va detrás de todo el contenido. */
 body {
-  background: var(--color-fondo);
   color: var(--color-tinta);
   font-family: var(--font-sans);
   font-size: 1rem;
@@ -203,6 +204,118 @@ select {
 .desplegable option {
   background: var(--color-panel-alto);
   color: var(--color-tinta);
+}
+
+/* ---------- Fondo animado (FondoVivo) ---------- */
+
+/* Luces grandes que derivan despacio detrás de todo. Solo se mueven con transform. */
+.fondo-luz {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.fondo-luz-roja {
+  width: 62rem;
+  height: 62rem;
+  left: -22rem;
+  top: 28%;
+  background: radial-gradient(closest-side, rgb(229 38 43 / 0.13), transparent);
+  animation: deriva-roja 34s ease-in-out infinite alternate;
+}
+
+.fondo-luz-blanca {
+  width: 56rem;
+  height: 56rem;
+  right: -20rem;
+  top: -18rem;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.055), transparent);
+  animation: deriva-blanca 41s ease-in-out infinite alternate;
+}
+
+/* Resplandor rojo que sigue al cursor; lo mueve fondo-vivo.ts. */
+.fondo-brillo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38rem;
+  height: 38rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(229 38 43 / 0.16), transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+@keyframes deriva-roja {
+  to {
+    transform: translate3d(16rem, -9rem, 0) scale(1.12);
+  }
+}
+
+@keyframes deriva-blanca {
+  to {
+    transform: translate3d(-13rem, 10rem, 0) scale(0.92);
+  }
+}
+
+/* Separador entre secciones: una línea por la que pasa un destello rojo,
+   como el pico de la impresora recorriendo una capa. */
+.divisor {
+  position: relative;
+  overflow-x: clip;
+}
+
+.divisor::before,
+.divisor::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  pointer-events: none;
+}
+
+.divisor::before {
+  background: var(--color-linea);
+}
+
+.divisor::after {
+  background: linear-gradient(
+    90deg,
+    transparent 43%,
+    var(--color-rojo-vivo) 50%,
+    transparent 57%
+  );
+  transform: translateX(-57%);
+  animation: pasada 8s var(--ease-ida-vuelta) infinite;
+}
+
+.divisor:nth-of-type(2n)::after {
+  animation-delay: -2.7s;
+}
+
+.divisor:nth-of-type(3n)::after {
+  animation-delay: -5.1s;
+}
+
+@keyframes pasada {
+  70%,
+  100% {
+    transform: translateX(57%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fondo-luz,
+  .divisor::after {
+    animation: none;
+  }
+  .divisor::after {
+    transform: none;
+    background: linear-gradient(90deg, var(--color-rojo-vivo), transparent 12rem);
+  }
+  .fondo-brillo {
+    display: none;
+  }
 }
 
 /* ---------- Visor 3D ---------- */

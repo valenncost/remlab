@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Martian_Mono } from "next/font/google";
+import { FondoVivo } from "@/components/sitio/FondoVivo";
 import { Footer } from "@/components/sitio/Footer";
 import { Header } from "@/components/sitio/Header";
 import { negocio } from "@/data/tienda";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-AR" className={`${archivo.variable} ${martian.variable}`}>
       <body className="flex min-h-svh flex-col">
+        <FondoVivo />
         <Header whatsapp={linkWhatsApp()} />
         <main id="contenido" className="flex-1">
           {children}

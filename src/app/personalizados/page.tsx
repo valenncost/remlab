@@ -24,7 +24,9 @@ export default function Personalizados() {
   return (
     <div className="ancho grid grid-cols-[minmax(0,1fr)] gap-12 pt-[calc(var(--alto-header)+2.5rem)] pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-20 lg:pt-[calc(var(--alto-header)+4rem)]">
       <div className="lg:sticky lg:top-[calc(var(--alto-header)+4rem)] lg:self-start">
-        <h1 className="titular titular-l max-w-[12ch]">Si la imaginás, la imprimimos</h1>
+        <h1 className="titular titular-l max-w-[12ch]">
+          Si la imaginás, <span className="text-rojo-vivo">la imprimimos</span>
+        </h1>
         <p className="mt-6 max-w-[44ch] text-lg text-tinta-2">
           Hacemos {personalizados.hacen.slice(0, -1).join(", ").toLowerCase()} y más. Escribinos
           qué necesitás y lo armamos juntos.

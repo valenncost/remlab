@@ -114,7 +114,7 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
         <FichaProducto producto={producto} />
       </div>
 
-      <section className="border-t border-linea">
+      <section className="divisor">
         <div className="ancho py-16 lg:py-24">
           <h2 className="titular titular-m">Otras piezas del catálogo</h2>
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-6">

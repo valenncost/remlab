@@ -24,7 +24,9 @@ export default function Inicio() {
       {/* Piezas estrella */}
       <section id="piezas" className="ancho py-20 lg:py-28">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <h2 className="titular titular-l">Piezas estrella</h2>
+          <h2 className="titular titular-l">
+            Piezas <span className="text-rojo-vivo">estrella</span>
+          </h2>
           <Link
             href="/catalogo"
             className="enlace inline-flex min-h-11 items-center gap-2 font-semibold"
@@ -42,7 +44,7 @@ export default function Inicio() {
       </section>
 
       {/* Nosotros */}
-      <section id="nosotros" className="border-t border-linea">
+      <section id="nosotros" className="divisor">
         <div className="ancho grid gap-10 py-20 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-20 lg:py-28">
           <div>
             <h2 className="titular titular-l">Nosotros</h2>
@@ -87,10 +89,12 @@ export default function Inicio() {
       </section>
 
       {/* A medida */}
-      <section className="border-t border-linea">
+      <section className="divisor">
         <div className="ancho grid gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28">
           <div>
-            <h2 className="titular titular-l max-w-[14ch]">¿No está en el catálogo? La hacemos</h2>
+            <h2 className="titular titular-l max-w-[14ch]">
+              ¿No está en el catálogo? <span className="text-rojo-vivo">La hacemos</span>
+            </h2>
             <p className="mt-5 max-w-[42ch] text-lg text-tinta-2">
               Hacemos {personalizados.hacen.slice(0, -1).join(", ").toLowerCase()} y más.
             </p>
@@ -136,7 +140,7 @@ export default function Inicio() {
       </section>
 
       {/* Envíos, retiro y pagos */}
-      <section id="envios" className="border-t border-linea">
+      <section id="envios" className="divisor">
         <div className="ancho grid gap-12 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20 lg:py-28">
           <div>
             <h2 className="titular titular-l max-w-[12ch]">Envíos, retiro y pagos</h2>
@@ -177,9 +181,16 @@ export default function Inicio() {
       </section>
 
       {/* Cierre */}
-      <section className="border-t border-linea">
-        <div className="ancho py-24 lg:py-36">
-          <p className="titular titular-xl max-w-[13ch]">¿Tenés una idea? La imprimimos</p>
+      <section className="divisor">
+        {/* Luz roja que sube desde abajo, como la del taller */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_90%_at_82%_110%,rgb(229_38_43/0.2),transparent_70%)]"
+        />
+        <div className="ancho relative py-24 lg:py-36">
+          <p className="titular titular-xl max-w-[13ch]">
+            ¿Tenés una idea? <span className="text-rojo-vivo">La imprimimos</span>
+          </p>
           <div className="mt-9 flex flex-col gap-3 xs:flex-row">
             <a
               href={linkWhatsApp(`Hola ${negocio.nombre}, tengo una idea para imprimir.`)}

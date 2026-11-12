@@ -42,7 +42,7 @@ export function TarjetaProducto({ producto, prioridad = false }: { producto: Pro
       onBlur={() => setGirando(false)}
       className="group block rounded-2xl"
     >
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-panel transition-[transform,background-color] duration-300 ease-salida [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-panel-alto">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-panel transition-[transform,background-color,box-shadow] duration-300 ease-salida group-focus-visible:shadow-[0_0_0_1.5px_var(--color-rojo)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-1 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-panel-alto [@media(hover:hover)_and_(pointer:fine)]:group-hover:shadow-[0_0_0_1.5px_var(--color-rojo),0_22px_44px_-22px_rgb(229_38_43/0.65)]">
         {foto ? (
           // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada en WebP
           <img

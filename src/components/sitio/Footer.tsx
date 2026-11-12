@@ -5,7 +5,7 @@ import { Logo } from "./Logo";
 
 export function Footer() {
   return (
-    <footer className="border-t border-linea bg-panel">
+    <footer className="divisor bg-panel">
       <div className="ancho grid gap-12 py-14 md:grid-cols-[1.4fr_1fr_1.2fr_1fr] md:py-20">
         <div>
           <Logo />

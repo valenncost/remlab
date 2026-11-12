@@ -107,7 +107,9 @@ export function HeroImpresion({ frase }: { frase: string }) {
   return (
     <section
       ref={pista}
-      className={quieto ? "relative h-svh" : "relative h-[260svh]"}
+      // Fondo propio y opaco: tapa el fondo animado de la tienda, que se pausa mientras tanto.
+      data-tapa-fondo
+      className={quieto ? "relative h-svh bg-fondo" : "relative h-[260svh] bg-fondo"}
       aria-label="Así se fabrica una pieza en REMLAB"
     >
       <div className="sticky top-0 h-svh overflow-hidden">

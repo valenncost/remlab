@@ -35,7 +35,7 @@ Lo que se evita a propósito: brillos de neón, degradés en el texto, tarjetas 
 
 Reglas:
 
-- El rojo es solo para la acción principal de cada pantalla y para pequeños acentos de marca. Una acción roja por pantalla.
+- El rojo es para la acción principal de cada pantalla (una por pantalla) y para acentos de marca sobre el negro: la segunda mitad de algunos títulos ("La imprimimos", "La hacemos"), el destello de los separadores, el borde de la tarjeta al pasar el mouse y parte de los puntos del fondo.
 - El resto del color en pantalla es filamento: cada tono que se ve es un color real de un producto.
 - El foco del teclado es un aro blanco cálido.
 - El estado se distingue por una marca, no por un color: punto lleno = hay en stock, aro vacío = solo a pedido.
@@ -50,7 +50,7 @@ Escala: `titular-xl` (hasta 96 px, títulos de página), `titular-l` (hasta 60 p
 ## Forma y espacio
 
 - Radios: 8 px en botones y campos, 16 px en paneles, círculo completo solo en muestras de color y filtros.
-- Bordes de 1,5 px hechos con sombra interior; sin sombras difusas debajo de los paneles.
+- Bordes de 1,5 px hechos con sombra interior; sin sombras difusas debajo de los paneles. La única excepción es la tarjeta de producto al pasar el mouse: borde rojo y un resplandor rojo debajo.
 - Un solo ancho de contenido (`.ancho`, 1360 px) con el mismo margen a izquierda y derecha.
 - Zonas táctiles de 44 px como mínimo.
 
@@ -64,12 +64,15 @@ Escala: `titular-xl` (hasta 96 px, títulos de página), `titular-l` (hasta 60 p
 
 ## Movimiento
 
-- **El momento de la tienda es la impresión con scroll.** El resto del movimiento es discreto.
+- **El momento de la tienda es la impresión con scroll.** El resto del movimiento acompaña sin competir.
+- **El fondo negro está vivo** (pedido el 2026-11-12; `FondoVivo` + `fondo-vivo.ts`): detrás de todo el contenido flotan puntitos blancos y rojos, y algunas cruces chicas como marcas de calibración. Con mouse, los que rodean al cursor se corren, se encienden y se unen con líneas rojas, y un resplandor rojo sigue al cursor; el campo entero acompaña apenas al cursor y al scroll. Dos luces grandes (una roja, una blanca) derivan muy despacio. En celular los puntos flotan y titilan, sin cursor.
+- El fondo no se dibuja mientras la impresora del inicio ocupa la pantalla (esa sección tiene fondo propio), y sin cursor moviéndose dibuja la mitad de los cuadros. Es un lienzo 2D con pocas formas: no usa WebGL ni desenfoques.
+- Los separadores entre secciones (`.divisor`) son una línea por la que pasa un destello rojo, como el pico recorriendo una capa.
 - Curva de salida `cubic-bezier(0.23, 1, 0.32, 1)` para todo lo que entra o responde; nunca `ease-in`.
 - Botones: se achican a 0,97 al apretar (160 ms). Las interacciones de interfaz duran menos de 300 ms.
 - El texto del inicio entra una sola vez al cargar, escalonado. Nada aparece con fundido al scrollear.
 - Efectos de hover solo en dispositivos con mouse.
-- Con "reducir movimiento" activado: la impresora queda quieta con la pieza terminada, las piezas no giran solas y las entradas pasan a ser un fundido.
+- Con "reducir movimiento" activado: la impresora queda quieta con la pieza terminada, las piezas no giran solas, las entradas pasan a ser un fundido y el fondo queda fijo (puntos quietos, sin resplandor ni destellos).
 
 ## Voz
 
