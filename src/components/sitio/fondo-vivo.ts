@@ -45,17 +45,20 @@ const ROJO = "244 57 62";
 const RADIO_CURSOR = 170;
 const LARGO_LINEA = 120;
 const MARGEN = 24;
-const CLAVE_NIVEL = "remlab-fondo";
+const CLAVE_NIVEL = "remlab-fondo-2";
 const NOMBRE_NIVEL = ["completo", "liviano", "quieto"];
 /** Por encima de esto (ms entre cuadros, mediana) la página no llega a 45 cuadros por segundo. */
 const CUADRO_LENTO = 22;
 
-function nivelGuardado(): Nivel {
+/** Lo que se decidió antes en esta misma visita, si ya se decidió algo ("1", "2" o "0t"). */
+function decisionGuardada(): { nivel: Nivel; tope: boolean } | null {
   try {
-    const n = Number(sessionStorage.getItem(CLAVE_NIVEL));
-    return n === 1 || n === 2 ? n : 0;
+    const texto = sessionStorage.getItem(CLAVE_NIVEL);
+    if (!texto) return null;
+    const n = Number(texto[0]);
+    return { nivel: n === 1 || n === 2 ? n : 0, tope: texto.endsWith("t") };
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -83,7 +86,14 @@ export function crearFondo({
   let vuelta = 0;
   let tapado = false;
   let ultimoScroll = -1e9;
-  let nivel: Nivel = quieto ? 2 : nivelGuardado();
+  const guardada = quieto ? null : decisionGuardada();
+  let nivel: Nivel = quieto ? 2 : (guardada?.nivel ?? 0);
+  /** Ya se decidió el nivel para esta visita: no se vigila más. */
+  let decidido = quieto || guardada !== null;
+  /** Bajar el fondo no cambió los cuadros: el límite lo pone el navegador o la pantalla. */
+  let tope = guardada?.tope ?? false;
+  /** Mediana entre cuadros con el fondo completo, para saber si bajarlo sirvió. */
+  let referencia = 0;
   // Los primeros cuadros no cuentan: mientras la página termina de cargar siempre hay tirones.
   let calentamiento = 150;
   const muestras: number[] = [];
@@ -98,7 +108,7 @@ export function crearFondo({
   if (new URLSearchParams(window.location.search).has("medir")) {
     medidor = document.createElement("div");
     medidor.style.cssText =
-      "position:fixed;left:12px;top:76px;z-index:60;padding:7px 11px;border-radius:6px;" +
+      "position:fixed;left:12px;top:76px;z-index:60;max-width:calc(100vw - 24px);padding:7px 11px;border-radius:6px;" +
       "background:rgb(0 0 0/.88);color:#f2f0ea;font:14px/1.4 ui-monospace,monospace;pointer-events:none";
     medidor.textContent = "midiendo…";
     document.body.append(medidor);
@@ -152,38 +162,63 @@ export function crearFondo({
 
   function ponerNivel(nuevo: Nivel) {
     nivel = nuevo;
-    contenedor.dataset.nivel = String(nivel);
-    if (!quieto) {
-      try {
-        sessionStorage.setItem(CLAVE_NIVEL, String(nivel));
-      } catch {
-        // Sin almacenamiento (modo privado estricto): se vuelve a medir en cada carga.
-      }
+    contenedor.dataset.nivel = String(nuevo);
+    calentamiento = 30;
+    cursor.peso = 0;
+    sembrar();
+    if (nuevo === 2) dibujar(0, 0);
+  }
+
+  /** Deja de vigilar y recuerda la decisión mientras dure la visita. */
+  function decidir() {
+    decidido = true;
+    try {
+      sessionStorage.setItem(CLAVE_NIVEL, `${nivel}${tope ? "t" : ""}`);
+    } catch {
+      // Sin almacenamiento (modo privado estricto): se vuelve a medir en cada carga.
     }
   }
 
   /**
-   * Si los cuadros vienen lentos de forma sostenida, el fondo baja un nivel.
-   * Devuelve `true` cuando acaba de bajar.
+   * Si los cuadros vienen lentos de forma sostenida, el fondo baja de nivel. Pero bajar
+   * solo sirve si el fondo es lo que frena: hay equipos donde el navegador o la pantalla
+   * limitan a 30 cuadros por segundo (ahorro de energía, pantalla de 30 Hz). Por eso se
+   * prueba: si ni siquiera con el fondo quieto mejoran los cuadros, vuelve al fondo completo.
+   * Devuelve `true` cuando acaba de cambiar de nivel.
    */
   function vigilarFluidez(ms: number): boolean {
-    if (ms > 250) return false;
+    if (decidido || ms > 250) return false;
     if (calentamiento > 0) {
       calentamiento--;
       return false;
     }
     muestras.push(ms);
-    if (muestras.length < 60) return false;
+    if (muestras.length < 40) return false;
     muestras.sort((a, b) => a - b);
-    const mediana = muestras[30];
+    const mediana = muestras[20];
     muestras.length = 0;
-    if (mediana <= CUADRO_LENTO) return false;
-    const nuevo: Nivel = nivel === 0 ? 1 : 2;
-    ponerNivel(nuevo);
-    calentamiento = 60;
-    cursor.peso = 0;
-    sembrar();
-    if (nuevo === 2) dibujar(0, 0);
+
+    if (nivel === 0) {
+      if (mediana <= CUADRO_LENTO) return false;
+      referencia = mediana;
+      ponerNivel(1);
+      return true;
+    }
+    if (mediana <= CUADRO_LENTO) {
+      decidir(); // bajar alcanzó: se queda en este nivel
+      return false;
+    }
+    if (nivel === 1) {
+      ponerNivel(2);
+      return true;
+    }
+    // Quieto y sigue lento. Si no mejoró nada, el fondo no era el problema.
+    const sirvio = mediana < referencia * 0.88;
+    if (!sirvio) {
+      tope = true;
+      ponerNivel(0);
+    }
+    decidir();
     return true;
   }
 
@@ -289,19 +324,23 @@ export function crearFondo({
     const paso = ahora - desdeMedicion;
     if (paso < 500) return;
     const fps = Math.round((cuadrosMedidos * 1000) / paso);
-    medidor.textContent = `${fps} cuadros/s · fondo ${NOMBRE_NIVEL[nivel]}${tapado ? " (tapado)" : ""}`;
+    medidor.textContent =
+      `${fps} cuadros/s · fondo ${NOMBRE_NIVEL[nivel]}` +
+      (tapado ? " (tapado por la impresora)" : "") +
+      (decidido ? "" : nivel > 0 ? " · probando si bajar el fondo ayuda" : " · midiendo") +
+      (tope ? " · con el fondo quieto daba lo mismo: el tope lo pone el navegador o la pantalla, no la página" : "");
     cuadrosMedidos = 0;
     desdeMedicion = ahora;
   }
 
   function tic(ahora: number) {
     // En "quieto" el bucle solo sigue si hay que mostrar el medidor.
-    if (nivel < 2 || medidor) cuadro = requestAnimationFrame(tic);
+    if (nivel < 2 || medidor || !decidido) cuadro = requestAnimationFrame(tic);
     const entreCuadros = previo ? ahora - previo : 0;
     previo = ahora;
     vuelta++;
     actualizarMedidor(ahora);
-    if (nivel === 2) return;
+    if (nivel === 2 && decidido) return;
 
     if (vuelta % 12 === 1) revisarTapa();
     // Tapado por la impresora o en pleno scroll: no se dibuja, para no competir con eso.
@@ -310,6 +349,7 @@ export function crearFondo({
       return;
     }
     if (entreCuadros && vigilarFluidez(entreCuadros)) return;
+    if (nivel === 2) return; // quieto pero todavía midiendo si eso ayudó
 
     // Sin cursor moviéndose (o en "liviano") alcanza con la mitad de los cuadros.
     const enReposo = nivel === 1 || ahora - cursor.ultimo > 1800;

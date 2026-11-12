@@ -542,6 +542,9 @@ export function crearEscena(o: OpcionesEscena): Escena {
   let calidad = 1;
   let escalones = 0;
   let calentamiento = 45;
+  /** Mediana entre cuadros antes de bajar el primer escalón, para saber si bajar sirvió. */
+  let referencia = 0;
+  let sinVigilar = false;
   const muestras: number[] = [];
   const centro = new THREE.Vector3();
   const destino = { x: 0, z: 0, lleva: -1 };
@@ -729,10 +732,15 @@ export function crearEscena(o: OpcionesEscena): Escena {
 
   /**
    * Si los cuadros vienen lentos de forma sostenida, baja la resolución un escalón
-   * (hasta tres veces). No vuelve a subir: evita que la imagen "respire".
+   * (hasta tres veces).
+   *
+   * Bajar solo sirve si el problema es el dibujo. Hay equipos donde el navegador o la
+   * pantalla limitan a 30 cuadros por segundo (ahorro de energía, pantalla de 30 Hz) y
+   * ahí bajar la resolución no cambia nada: si después de los tres escalones los cuadros
+   * siguen igual que al principio, vuelve a la resolución completa y no toca más.
    */
   function vigilarFluidez(ms: number) {
-    if (escalones >= 3 || ms > 250) return; // un cuadro aislado larguísimo es otra cosa (pestaña oculta, carga)
+    if (sinVigilar || ms > 250) return; // un cuadro aislado larguísimo es otra cosa (pestaña oculta, carga)
     if (calentamiento > 0) {
       calentamiento--; // los primeros cuadros compilan shaders: no cuentan
       return;
@@ -742,12 +750,21 @@ export function crearEscena(o: OpcionesEscena): Escena {
     muestras.sort((a, b) => a - b);
     const mediana = muestras[20];
     muestras.length = 0;
-    if (mediana > 24) {
-      escalones++;
-      calidad *= 0.8;
-      calentamiento = 20;
-      aplicarResolucion();
+    if (mediana <= 24) return;
+    if (escalones === 0) referencia = mediana;
+    if (escalones >= 3) {
+      if (mediana > referencia * 0.88) {
+        escalones = 0;
+        calidad = 1;
+        aplicarResolucion();
+      }
+      sinVigilar = true;
+      return;
     }
+    escalones++;
+    calidad *= 0.8;
+    calentamiento = 20;
+    aplicarResolucion();
   }
 
   function medir() {

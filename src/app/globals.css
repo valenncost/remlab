@@ -295,29 +295,37 @@ select {
   background: var(--color-linea);
 }
 
+/* El destello: más alto que la línea, con el centro casi blanco, y pasa seguido. */
 .divisor::after {
+  top: -1px;
+  height: 3px;
+  border-radius: 3px;
   background: linear-gradient(
     90deg,
-    transparent 43%,
-    var(--color-rojo-vivo) 50%,
-    transparent 57%
+    transparent 36%,
+    rgb(229 38 43 / 0.55) 44%,
+    var(--color-rojo-vivo) 48%,
+    #ffb3b5 50%,
+    var(--color-rojo-vivo) 52%,
+    rgb(229 38 43 / 0.55) 56%,
+    transparent 64%
   );
-  transform: translateX(-57%);
-  animation: pasada 8s var(--ease-ida-vuelta) infinite;
+  transform: translateX(-64%);
+  animation: pasada 2.6s var(--ease-ida-vuelta) infinite;
 }
 
 .divisor:nth-of-type(2n)::after {
-  animation-delay: -2.7s;
+  animation-delay: -0.9s;
 }
 
 .divisor:nth-of-type(3n)::after {
-  animation-delay: -5.1s;
+  animation-delay: -1.7s;
 }
 
 @keyframes pasada {
-  70%,
+  85%,
   100% {
-    transform: translateX(57%);
+    transform: translateX(64%);
   }
 }
 
