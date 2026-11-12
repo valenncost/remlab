@@ -62,7 +62,20 @@ Failed to load next.config.ts
 
 Next 16.2.12 y anteriores piden glibc 2.17 y funcionan. Antes de actualizar Next, hay que confirmar que la versión nueva sea compatible con el servidor.
 
+## Se compila con webpack, no con Turbopack
+
+Los scripts `dev` y `build` llevan `--webpack` a propósito. Con Turbopack, el servidor de Hostinger no puede levantar el proceso aparte que Turbopack usa para procesar los estilos (Tailwind) y el deploy falla con:
+
+```
+src/app/globals.css.css
+node process exited before we could connect to it with exit status: 0
+```
+
+Con webpack, Tailwind se procesa con PostCSS (`postcss.config.mjs`) dentro del mismo proceso y compila bien. El análisis automático de Hostinger sugiere renombrar `globals.css.css` o borrar un `…next.config.ts`: no hay que hacerlo, esos nombres son internos del compilador y de Hostinger, no archivos del proyecto.
+
 ## Si algo falla
+
+- **El build falla con `node process exited before we could connect to it`**: se está compilando con Turbopack. El comando de build tiene que ser `npm run build` (que corre `next build --webpack`). Ver la sección de arriba.
 
 - **El build falla con `GLIBC_2.29 not found`**: se subió una versión de Next más nueva que la 16.2.x. Ver la sección de arriba.
 - **El build falla por la versión de Node**: la tienda necesita Node 20.9 o superior. Elegí 22.
