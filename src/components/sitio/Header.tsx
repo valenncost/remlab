@@ -56,9 +56,11 @@ export function Header({ whatsapp }: { whatsapp: string }) {
         Saltar al contenido
       </a>
       <div
-        className={`transition-[background-color,border-color,backdrop-filter] duration-300 ${
+        // Sin desenfoque de fondo: abajo suele haber una escena 3D que se redibuja en cada
+        // cuadro, y desenfocarla en vivo le cuesta mucho a las placas de video integradas.
+        className={`transition-[background-color,border-color] duration-300 ${
           conFondo || menuAbierto
-            ? "border-b border-linea bg-fondo/85 backdrop-blur-md"
+            ? "border-b border-linea bg-fondo/95"
             : "border-b border-transparent"
         }`}
       >

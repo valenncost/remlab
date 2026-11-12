@@ -174,6 +174,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
                   src={fotos[vista].grande}
                   alt={`${producto.nombre}, foto ${vista + 1} de ${fotos.length}`}
                   decoding="async"
+                  fetchPriority={vista === 0 ? "high" : "auto"}
                   className="absolute inset-0 size-full animate-[aparecer_260ms_ease-out] object-contain"
                 />
               )

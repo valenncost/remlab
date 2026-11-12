@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { preload } from "react-dom";
 import { FichaProducto } from "@/components/producto/FichaProducto";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
 import { negocio, productos } from "@/data/tienda";
-import { buscarProducto, miniatura, nombreCategoria } from "@/lib/catalogo";
+import { buscarProducto, fotosDe, miniatura, nombreCategoria } from "@/lib/catalogo";
 
 export function generateStaticParams() {
   return productos.map((p) => ({ slug: p.slug }));
@@ -36,7 +37,7 @@ function Esqueleto() {
   return (
     <div
       aria-busy="true"
-      className="ancho pt-[calc(var(--alto-header)+1.25rem)] pb-20 lg:pt-[calc(var(--alto-header)+2rem)]"
+      className="ancho min-h-[120svh] pt-[calc(var(--alto-header)+1.25rem)] pb-20 lg:pt-[calc(var(--alto-header)+2rem)]"
     >
       <div className="mt-16 grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-14">
         <div className="aspect-square animate-pulse rounded-2xl bg-panel lg:aspect-auto lg:h-[min(calc(100svh-var(--alto-header)-3rem),46rem)]" />
@@ -54,6 +55,11 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
   const { slug } = await params;
   const producto = buscarProducto(slug);
   if (!producto) notFound();
+
+  // La foto principal es lo más grande de la pantalla: se pide antes que el resto.
+  if (producto.fotos > 0) {
+    preload(fotosDe(producto)[0].grande, { as: "image", fetchPriority: "high" });
+  }
 
   const relacionados = productos
     .filter((p) => p.slug !== producto.slug)

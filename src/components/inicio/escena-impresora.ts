@@ -161,12 +161,13 @@ export function crearEscena(o: OpcionesEscena): Escena {
   };
 
   // ---------- Luces: foco de taller desde arriba, rojo de la marca de un lado ----------
-  const chico = o.lienzo.clientWidth < 700;
   const foco = new THREE.SpotLight(0xfff3e8, 11, 0, 0.5, 0.75, 2);
   foco.position.set(0.55, 1.3, 1.0);
   foco.target.position.set(0, 0.12, 0);
   foco.castShadow = true;
-  foco.shadow.mapSize.set(chico ? 1024 : 2048, chico ? 1024 : 2048);
+  // El mapa de sombras se redibuja en cada cuadro: 1024 alcanza con el filtro suave
+  // y cuesta la cuarta parte que 2048.
+  foco.shadow.mapSize.set(1024, 1024);
   foco.shadow.camera.near = 0.6;
   foco.shadow.camera.far = 3;
   foco.shadow.bias = -0.0004;
@@ -179,7 +180,6 @@ export function crearEscena(o: OpcionesEscena): Escena {
   const tira = new THREE.PointLight(0xfff0dc, 0.5, 1.1, 2);
   tira.position.set(0, 0.4, 0.13);
   escena.add(foco, foco.target, luzRoja, contraluz, tira, new THREE.AmbientLight(0xffffff, 0.1));
-
   // ---------- Materiales ----------
   const mat = (p: THREE.MeshStandardMaterialParameters) => usar(new THREE.MeshStandardMaterial(p));
   const M = {
@@ -537,6 +537,12 @@ export function crearEscena(o: OpcionesEscena): Escena {
   let ultimaFase: Fase | "" = "";
   let ancho = 1;
   let altoLienzo = 1;
+  // Fluidez: tope de píxeles a dibujar y escalones de resolución si el equipo no da.
+  const PIXELES_MAX = 2_300_000;
+  let calidad = 1;
+  let escalones = 0;
+  let calentamiento = 45;
+  const muestras: number[] = [];
   const centro = new THREE.Vector3();
   const destino = { x: 0, z: 0, lleva: -1 };
 
@@ -678,6 +684,7 @@ export function crearEscena(o: OpcionesEscena): Escena {
     cuadro = 0;
     if (!vivo) return;
     const dt = Math.min(0.05, anterior ? (ahora - anterior) / 1000 : 0.016);
+    if (anterior) vigilarFluidez(ahora - anterior);
     anterior = ahora;
 
     actual += (objetivo - actual) * (o.quieto ? 1 : 1 - Math.exp(-dt * 6));
@@ -708,12 +715,46 @@ export function crearEscena(o: OpcionesEscena): Escena {
   }
 
   // ---------- Tamaño ----------
+  /**
+   * Resolución del dibujo. Parte de la densidad de la pantalla, con un tope de píxeles
+   * totales (una pantalla 4K no dibuja cuatro veces más que una Full HD), y `calidad`
+   * la baja si el equipo no llega a dibujar fluido (ver `vigilarFluidez`).
+   */
+  function aplicarResolucion() {
+    const densidad = Math.min(window.devicePixelRatio || 1, ancho < 700 ? 1.5 : 2);
+    const tope = Math.sqrt(PIXELES_MAX / (ancho * altoLienzo));
+    renderer.setPixelRatio(Math.max(0.6, Math.min(densidad, tope) * calidad));
+    renderer.setSize(ancho, altoLienzo, false);
+  }
+
+  /**
+   * Si los cuadros vienen lentos de forma sostenida, baja la resolución un escalón
+   * (hasta tres veces). No vuelve a subir: evita que la imagen "respire".
+   */
+  function vigilarFluidez(ms: number) {
+    if (escalones >= 3 || ms > 250) return; // un cuadro aislado larguísimo es otra cosa (pestaña oculta, carga)
+    if (calentamiento > 0) {
+      calentamiento--; // los primeros cuadros compilan shaders: no cuentan
+      return;
+    }
+    muestras.push(ms);
+    if (muestras.length < 40) return;
+    muestras.sort((a, b) => a - b);
+    const mediana = muestras[20];
+    muestras.length = 0;
+    if (mediana > 24) {
+      escalones++;
+      calidad *= 0.8;
+      calentamiento = 20;
+      aplicarResolucion();
+    }
+  }
+
   function medir() {
     const caja = o.lienzo.getBoundingClientRect();
     ancho = Math.max(1, Math.round(caja.width));
     altoLienzo = Math.max(1, Math.round(caja.height));
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ancho < 700 ? 1.75 : 2));
-    renderer.setSize(ancho, altoLienzo, false);
+    aplicarResolucion();
     camara.aspect = ancho / altoLienzo;
     camara.updateProjectionMatrix();
     pedir();

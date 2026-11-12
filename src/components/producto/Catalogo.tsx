@@ -56,7 +56,7 @@ export function VistaCatalogo({ categoria }: { categoria: CategoriaId | null }) 
         <MotionConfig reducedMotion="user">
           <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 lg:gap-x-6 xl:grid-cols-4">
             <AnimatePresence mode="popLayout" initial={false}>
-              {visibles.map((producto) => (
+              {visibles.map((producto, i) => (
                 <motion.li
                   key={producto.slug}
                   layout
@@ -65,7 +65,7 @@ export function VistaCatalogo({ categoria }: { categoria: CategoriaId | null }) 
                   exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ type: "spring", duration: 0.45, bounce: 0 }}
                 >
-                  <TarjetaProducto producto={producto} />
+                  <TarjetaProducto producto={producto} prioridad={i < 4} />
                 </motion.li>
               ))}
             </AnimatePresence>

@@ -8,8 +8,12 @@ import { precioOConsulta } from "@/lib/formato";
 import type { Producto } from "@/lib/tipos";
 import { EstadoStock } from "./EstadoStock";
 
-/** Tarjeta del catálogo: muestra la foto del producto o, si no tiene, su modelo 3D. */
-export function TarjetaProducto({ producto }: { producto: Producto }) {
+/**
+ * Tarjeta del catálogo: muestra la foto del producto o, si no tiene, su modelo 3D.
+ * `prioridad` es para las primeras tarjetas de la página: su foto se pide enseguida
+ * en vez de esperar a que la tarjeta se acerque a la pantalla.
+ */
+export function TarjetaProducto({ producto, prioridad = false }: { producto: Producto; prioridad?: boolean }) {
   const enlace = useRef<HTMLAnchorElement>(null);
   const [girando, setGirando] = useState(false);
   const foto = producto.fotos > 0 ? fotosDe(producto)[0].mini : null;
@@ -44,7 +48,8 @@ export function TarjetaProducto({ producto }: { producto: Producto }) {
           <img
             src={foto}
             alt={producto.nombre}
-            loading="lazy"
+            loading={prioridad ? "eager" : "lazy"}
+            fetchPriority={prioridad ? "high" : "auto"}
             decoding="async"
             className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-salida [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
           />

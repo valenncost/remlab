@@ -10,8 +10,8 @@ export function Logo({ className }: { className?: string }) {
     <img
       src="/marca/remlab-horizontal.webp"
       alt="REMLAB"
-      width={854}
-      height={144}
+      width={498}
+      height={84}
       className={`h-7 w-auto ${className ?? ""}`}
     />
   );
