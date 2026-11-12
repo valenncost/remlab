@@ -248,14 +248,31 @@ select {
 
 @keyframes deriva-roja {
   to {
-    transform: translate3d(16rem, -9rem, 0) scale(1.12);
+    transform: translate3d(16rem, -9rem, 0);
   }
 }
 
 @keyframes deriva-blanca {
   to {
-    transform: translate3d(-13rem, 10rem, 0) scale(0.92);
+    transform: translate3d(-13rem, 10rem, 0);
   }
+}
+
+/* Niveles "liviano" (1) y "quieto" (2): fondo-vivo.ts los pone si la compu no llega
+   a dibujar fluido. Las luces quedan fijas y el resplandor del cursor se apaga. */
+.fondo-vivo:is([data-nivel="1"], [data-nivel="2"]) .fondo-luz {
+  animation-play-state: paused;
+}
+
+.fondo-vivo:is([data-nivel="1"], [data-nivel="2"]) .fondo-brillo {
+  display: none;
+}
+
+.fondo-vivo[data-nivel="2"] ~ * .divisor::after,
+.fondo-vivo[data-nivel="2"] ~ .divisor::after {
+  animation: none;
+  transform: none;
+  background: linear-gradient(90deg, var(--color-rojo-vivo), transparent 12rem);
 }
 
 /* Separador entre secciones: una línea por la que pasa un destello rojo,

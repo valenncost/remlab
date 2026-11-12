@@ -1,10 +1,16 @@
 /**
  * Fondo de la tienda: un campo de puntitos blancos y rojos que flotan despacio detrás
  * del contenido. Con mouse, los puntos cercanos se corren del cursor, se encienden y
- * se unen con líneas rojas; el campo entero acompaña apenas al cursor y al scroll.
+ * se unen con líneas rojas; el campo entero acompaña apenas al cursor.
  *
- * Es un lienzo 2D (no WebGL) con pocas formas por cuadro, para que no le pese a las
- * placas de video integradas. No dibuja mientras la impresora del inicio tapa la pantalla.
+ * Está pensado para no restarle fluidez a la página:
+ * - Es un lienzo 2D (no WebGL) con pocas formas por cuadro y a baja resolución.
+ * - No dibuja mientras la impresora del inicio tapa la pantalla ni mientras se hace scroll.
+ * - Sin cursor moviéndose dibuja la mitad de los cuadros.
+ * - Se vigila a sí mismo: si los cuadros vienen lentos baja a "liviano" (menos puntos,
+ *   sin luces en movimiento) y, si sigue lento, queda "quieto".
+ *
+ * Con `?medir` en la dirección muestra los cuadros por segundo y el nivel del fondo.
  */
 
 type Punto = {
@@ -31,17 +37,35 @@ type Punto = {
   cerca: number;
 };
 
+/** 0 = completo, 1 = liviano, 2 = quieto. */
+type Nivel = 0 | 1 | 2;
+
 const BLANCO = "242 240 234";
 const ROJO = "244 57 62";
 const RADIO_CURSOR = 170;
 const LARGO_LINEA = 120;
 const MARGEN = 24;
+const CLAVE_NIVEL = "remlab-fondo";
+const NOMBRE_NIVEL = ["completo", "liviano", "quieto"];
+/** Por encima de esto (ms entre cuadros, mediana) la página no llega a 45 cuadros por segundo. */
+const CUADRO_LENTO = 22;
+
+function nivelGuardado(): Nivel {
+  try {
+    const n = Number(sessionStorage.getItem(CLAVE_NIVEL));
+    return n === 1 || n === 2 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export function crearFondo({
+  contenedor,
   lienzo,
   brillo,
   quieto,
 }: {
+  contenedor: HTMLElement;
   lienzo: HTMLCanvasElement;
   brillo: HTMLElement;
   quieto: boolean;
@@ -55,16 +79,36 @@ export function crearFondo({
   let puntos: Punto[] = [];
   let cuadro = 0;
   let anterior = 0;
+  let previo = 0;
   let vuelta = 0;
   let tapado = false;
+  let ultimoScroll = -1e9;
+  let nivel: Nivel = quieto ? 2 : nivelGuardado();
+  // Los primeros cuadros no cuentan: mientras la página termina de cargar siempre hay tirones.
+  let calentamiento = 150;
+  const muestras: number[] = [];
 
   // Cursor: dónde está, dónde lo seguimos (suavizado) y cuánto "pesa" (0 si no hay mouse).
-  const cursor = { x: 0, y: 0, sx: 0, sy: 0, bx: 0, by: 0, activo: false, peso: 0, ultimo: 0 };
+  const cursor = { x: 0, y: 0, sx: 0, sy: 0, bx: 0, by: 0, activo: false, peso: 0, ultimo: -1e9 };
+
+  // Medidor opcional (?medir): cuadros por segundo reales y nivel del fondo.
+  let medidor: HTMLElement | null = null;
+  let cuadrosMedidos = 0;
+  let desdeMedicion = 0;
+  if (new URLSearchParams(window.location.search).has("medir")) {
+    medidor = document.createElement("div");
+    medidor.style.cssText =
+      "position:fixed;left:12px;top:76px;z-index:60;padding:7px 11px;border-radius:6px;" +
+      "background:rgb(0 0 0/.88);color:#f2f0ea;font:14px/1.4 ui-monospace,monospace;pointer-events:none";
+    medidor.textContent = "midiendo…";
+    document.body.append(medidor);
+  }
 
   const azar = (min: number, max: number) => min + Math.random() * (max - min);
 
   function sembrar() {
-    const cantidad = Math.round(Math.min(140, Math.max(40, (ancho * alto) / 8000)));
+    const base = Math.min(140, Math.max(40, (ancho * alto) / 8000));
+    const cantidad = Math.round(nivel === 1 ? base * 0.55 : base);
     puntos = Array.from({ length: cantidad }, () => {
       const z = azar(0.35, 1);
       return {
@@ -97,12 +141,50 @@ export function crearFondo({
     if (!nuevoAncho || !nuevoAlto || (nuevoAncho === ancho && nuevoAlto === alto)) return;
     ancho = nuevoAncho;
     alto = nuevoAlto;
-    const densidad = Math.min(window.devicePixelRatio || 1, 1.5);
+    // Son puntos sueltos: no necesitan la resolución completa de la pantalla.
+    const densidad = Math.min(window.devicePixelRatio || 1, ancho < 900 ? 1.5 : 1);
     lienzo.width = Math.round(ancho * densidad);
     lienzo.height = Math.round(alto * densidad);
     ctx.setTransform(densidad, 0, 0, densidad, 0, 0);
     sembrar();
-    if (quieto) dibujar(0, 0);
+    if (nivel === 2) dibujar(0, 0);
+  }
+
+  function ponerNivel(nuevo: Nivel) {
+    nivel = nuevo;
+    contenedor.dataset.nivel = String(nivel);
+    if (!quieto) {
+      try {
+        sessionStorage.setItem(CLAVE_NIVEL, String(nivel));
+      } catch {
+        // Sin almacenamiento (modo privado estricto): se vuelve a medir en cada carga.
+      }
+    }
+  }
+
+  /**
+   * Si los cuadros vienen lentos de forma sostenida, el fondo baja un nivel.
+   * Devuelve `true` cuando acaba de bajar.
+   */
+  function vigilarFluidez(ms: number): boolean {
+    if (ms > 250) return false;
+    if (calentamiento > 0) {
+      calentamiento--;
+      return false;
+    }
+    muestras.push(ms);
+    if (muestras.length < 60) return false;
+    muestras.sort((a, b) => a - b);
+    const mediana = muestras[30];
+    muestras.length = 0;
+    if (mediana <= CUADRO_LENTO) return false;
+    const nuevo: Nivel = nivel === 0 ? 1 : 2;
+    ponerNivel(nuevo);
+    calentamiento = 60;
+    cursor.peso = 0;
+    sembrar();
+    if (nuevo === 2) dibujar(0, 0);
+    return true;
   }
 
   /** ¿La impresora del inicio ocupa toda la pantalla? Entonces el fondo no se ve. */
@@ -118,7 +200,6 @@ export function crearFondo({
 
   function dibujar(t: number, dt: number) {
     ctx.clearRect(0, 0, ancho, alto);
-    const scroll = window.scrollY;
     const altoVuelta = alto + MARGEN * 2;
     const anchoVuelta = ancho + MARGEN * 2;
     const corridaX = (cursor.sx - ancho / 2) * -0.035 * cursor.peso;
@@ -133,11 +214,8 @@ export function crearFondo({
       else if (p.x > ancho + MARGEN) p.x -= anchoVuelta;
       if (p.y < -MARGEN) p.y += altoVuelta;
 
-      // Al bajar con el scroll los puntos suben más lento que la página: da profundidad.
-      const yBase = p.y - scroll * 0.07 * p.z;
-      const y0 = ((((yBase + MARGEN) % altoVuelta) + altoVuelta) % altoVuelta) - MARGEN;
       let x = p.x + corridaX * p.z + p.dx;
-      let y = y0 + corridaY * p.z + p.dy;
+      let y = p.y + corridaY * p.z + p.dy;
 
       let cerca = 0;
       if (cursor.peso > 0.01) {
@@ -160,15 +238,17 @@ export function crearFondo({
       y += p.ey * dt;
 
       const titila = 0.6 + 0.4 * Math.sin(t * p.ritmo + p.fase);
-      const alfa = Math.min(1, p.alfa * titila + cerca * 0.7);
       const radio = p.radio * (1 + cerca * 0.9);
-      ctx.globalAlpha = alfa;
+      ctx.globalAlpha = Math.min(1, p.alfa * titila + cerca * 0.7);
       ctx.fillStyle = `rgb(${p.rojo ? ROJO : BLANCO})`;
       if (p.cruz) {
         const brazo = radio * 3.2;
         const grosor = Math.max(1, radio * 0.8);
         ctx.fillRect(x - brazo, y - grosor / 2, brazo * 2, grosor);
         ctx.fillRect(x - grosor / 2, y - brazo, grosor, brazo * 2);
+      } else if (radio < 1) {
+        // Los más chicos van como cuadraditos: se ven igual y cuestan menos que un círculo.
+        ctx.fillRect(x - radio, y - radio, radio * 2, radio * 2);
       } else {
         ctx.beginPath();
         ctx.arc(x, y, radio, 0, Math.PI * 2);
@@ -202,19 +282,39 @@ export function crearFondo({
     ctx.globalAlpha = 1;
   }
 
+  function actualizarMedidor(ahora: number) {
+    if (!medidor) return;
+    cuadrosMedidos++;
+    if (!desdeMedicion) desdeMedicion = ahora;
+    const paso = ahora - desdeMedicion;
+    if (paso < 500) return;
+    const fps = Math.round((cuadrosMedidos * 1000) / paso);
+    medidor.textContent = `${fps} cuadros/s · fondo ${NOMBRE_NIVEL[nivel]}${tapado ? " (tapado)" : ""}`;
+    cuadrosMedidos = 0;
+    desdeMedicion = ahora;
+  }
+
   function tic(ahora: number) {
-    cuadro = requestAnimationFrame(tic);
-    const dt = anterior ? Math.min(0.05, (ahora - anterior) / 1000) : 0;
+    // En "quieto" el bucle solo sigue si hay que mostrar el medidor.
+    if (nivel < 2 || medidor) cuadro = requestAnimationFrame(tic);
+    const entreCuadros = previo ? ahora - previo : 0;
+    previo = ahora;
     vuelta++;
+    actualizarMedidor(ahora);
+    if (nivel === 2) return;
 
     if (vuelta % 12 === 1) revisarTapa();
-    if (tapado) {
-      anterior = ahora;
+    // Tapado por la impresora o en pleno scroll: no se dibuja, para no competir con eso.
+    if (tapado || ahora - ultimoScroll < 160) {
+      anterior = 0;
       return;
     }
-    // Sin cursor moviéndose alcanza con la mitad de los cuadros: el movimiento es lento.
-    const enReposo = ahora - cursor.ultimo > 1800;
+    if (entreCuadros && vigilarFluidez(entreCuadros)) return;
+
+    // Sin cursor moviéndose (o en "liviano") alcanza con la mitad de los cuadros.
+    const enReposo = nivel === 1 || ahora - cursor.ultimo > 1800;
     if (enReposo && vuelta % 2) return;
+    const dt = anterior ? Math.min(0.05, (ahora - anterior) / 1000) : 0;
     anterior = ahora;
 
     const pesoMeta = cursor.activo ? 1 : 0;
@@ -222,12 +322,14 @@ export function crearFondo({
     const sigue = 1 - Math.exp(-dt * 12);
     cursor.sx += (cursor.x - cursor.sx) * sigue;
     cursor.sy += (cursor.y - cursor.sy) * sigue;
-    // El resplandor rojo sigue al cursor con más demora.
-    const sigueBrillo = 1 - Math.exp(-dt * 4.5);
-    cursor.bx += (cursor.x - cursor.bx) * sigueBrillo;
-    cursor.by += (cursor.y - cursor.by) * sigueBrillo;
-    brillo.style.transform = `translate3d(${cursor.bx.toFixed(1)}px, ${cursor.by.toFixed(1)}px, 0) translate(-50%, -50%)`;
-    brillo.style.opacity = cursor.peso.toFixed(3);
+    if (nivel === 0) {
+      // El resplandor rojo sigue al cursor con más demora.
+      const sigueBrillo = 1 - Math.exp(-dt * 4.5);
+      cursor.bx += (cursor.x - cursor.bx) * sigueBrillo;
+      cursor.by += (cursor.y - cursor.by) * sigueBrillo;
+      brillo.style.transform = `translate3d(${cursor.bx.toFixed(1)}px, ${cursor.by.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      brillo.style.opacity = cursor.peso.toFixed(3);
+    }
 
     dibujar(ahora / 1000, dt);
   }
@@ -250,16 +352,25 @@ export function crearFondo({
     cursor.ultimo = performance.now();
   };
 
+  const alScroll = () => {
+    ultimoScroll = performance.now();
+  };
+
+  contenedor.dataset.nivel = String(nivel);
   medir();
   const observador = new ResizeObserver(medir);
   observador.observe(lienzo);
 
   if (quieto) {
-    dibujar(0, 0);
-    return () => observador.disconnect();
+    if (medidor) medidor.textContent = "fondo quieto (el sistema pide reducir movimiento)";
+    return () => {
+      observador.disconnect();
+      medidor?.remove();
+    };
   }
 
   window.addEventListener("pointermove", alMover, { passive: true });
+  window.addEventListener("scroll", alScroll, { passive: true });
   document.documentElement.addEventListener("pointerleave", alSalir);
   window.addEventListener("blur", alSalir);
   cuadro = requestAnimationFrame(tic);
@@ -267,7 +378,9 @@ export function crearFondo({
   return () => {
     cancelAnimationFrame(cuadro);
     observador.disconnect();
+    medidor?.remove();
     window.removeEventListener("pointermove", alMover);
+    window.removeEventListener("scroll", alScroll);
     document.documentElement.removeEventListener("pointerleave", alSalir);
     window.removeEventListener("blur", alSalir);
   };
