@@ -205,7 +205,18 @@ export function HeroImpresion({ frase }: { frase: string }) {
               Arrastralo para girarlo. Así fabricamos cada pieza: las nuestras y la que nos pidas.
             </p>
             <div className="mt-6 flex flex-col gap-3 xs:flex-row xs:items-center">
-              <Link href="/#piezas" className="boton boton-rojo">
+              <Link
+                href="/#piezas"
+                onClick={(e) => {
+                  // Baja suave a "Piezas estrella" (con "reducir movimiento" salta directo).
+                  const seccion = document.getElementById("piezas");
+                  if (!seccion) return;
+                  e.preventDefault();
+                  seccion.scrollIntoView({ behavior: quieto ? "auto" : "smooth", block: "start" });
+                  history.replaceState(null, "", "/#piezas");
+                }}
+                className="boton boton-rojo"
+              >
                 Ver las piezas
               </Link>
               <Link href="/personalizados" className="boton boton-linea">
