@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { IconoAR, IconoFlecha, IconoGirar, IconoTilde } from "@/components/sitio/Iconos";
+import { IconoAR, IconoCerrar, IconoFlecha, IconoGirar, IconoTilde } from "@/components/sitio/Iconos";
 import { SelectorColor } from "@/components/visor/SelectorColor";
 import { SelectorOpcion } from "@/components/visor/SelectorOpcion";
 import { Visor3D } from "@/components/visor/Visor3D";
@@ -45,7 +45,10 @@ export function FichaProducto({ producto }: { producto: Producto }) {
   const [opcionId, setOpcionId] = useState(producto.opcion?.valores[0].id ?? "");
   const [cantidad, setCantidad] = useState(1);
   const [recienAgregada, setRecienAgregada] = useState(false);
-  const [algoEnCarrito, setAlgoEnCarrito] = useState(false);
+  // Aviso de "agregada al carrito", arriba a la derecha. `aviso` guarda lo último agregado
+  // (se sigue viendo mientras el aviso se va) y `turno` reinicia el reloj si se agrega de nuevo.
+  const [aviso, setAviso] = useState<{ cantidad: number; variante: string; turno: number } | null>(null);
+  const [avisoVisible, setAvisoVisible] = useState(false);
   const [barraVisible, setBarraVisible] = useState(false);
   const accionPrincipal = useRef<HTMLDivElement>(null);
   const colorActual = colores.find((c) => c.id === colorId) ?? colores[0];
@@ -78,11 +81,12 @@ export function FichaProducto({ producto }: { producto: Producto }) {
     return () => window.clearTimeout(reloj);
   }, [recienAgregada]);
 
-  const agregarAlCarrito = () => {
-    agregar(producto.slug, conSelector ? colorId : "", opcionId, cantidad);
-    setRecienAgregada(true);
-    setAlgoEnCarrito(true);
-  };
+  const turnoAviso = aviso?.turno;
+  useEffect(() => {
+    if (!avisoVisible) return;
+    const reloj = window.setTimeout(() => setAvisoVisible(false), 4500);
+    return () => window.clearTimeout(reloj);
+  }, [avisoVisible, turnoAviso]);
 
   // El color y la luz solo se pueden mostrar en el modelo 3D: al elegir, se pasa a esa vista.
   const elegirColor = (id: string) => {
@@ -102,6 +106,13 @@ export function FichaProducto({ producto }: { producto: Producto }) {
   ]
     .filter(Boolean)
     .join(" · ");
+
+  const agregarAlCarrito = () => {
+    agregar(producto.slug, conSelector ? colorId : "", opcionId, cantidad);
+    setRecienAgregada(true);
+    setAviso((previo) => ({ cantidad, variante, turno: (previo?.turno ?? 0) + 1 }));
+    setAvisoVisible(true);
+  };
 
   const textoBoton = (
     <span className="relative grid place-items-center">
@@ -293,11 +304,6 @@ export function FichaProducto({ producto }: { producto: Producto }) {
 
           {conPrecio && (
             <div className="mt-4 flex min-h-11 flex-wrap items-center gap-x-6 gap-y-1 text-[0.9375rem]">
-              {algoEnCarrito && (
-                <Link href="/carrito" className="enlace inline-flex items-center gap-1.5 font-semibold">
-                  Ver el carrito <IconoFlecha className="size-4" />
-                </Link>
-              )}
               <a
                 href={linkWhatsApp(mensajeConsulta(producto.nombre))}
                 target="_blank"
@@ -370,6 +376,55 @@ export function FichaProducto({ producto }: { producto: Producto }) {
             )}
           </dl>
         </div>
+      </div>
+
+      {/* Aviso al agregar: arriba a la derecha, debajo del ícono del carrito */}
+      <div
+        inert={!avisoVisible}
+        className={`fixed top-[calc(var(--alto-header)+0.75rem)] right-4 left-4 z-[55] origin-top-right rounded-xl bg-panel-alto p-3.5 shadow-[inset_0_0_0_1.5px_var(--color-linea),0_18px_40px_-12px_rgb(0_0_0/0.8)] transition-[opacity,transform] ease-salida sm:left-auto sm:w-[23rem] md:right-10 ${
+          avisoVisible
+            ? "translate-y-0 scale-100 opacity-100 duration-300"
+            : "pointer-events-none -translate-y-2 scale-[0.97] opacity-0 duration-200"
+        }`}
+      >
+        {aviso && (
+          <div className="flex items-start gap-3">
+            <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-panel">
+              {/* eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada */}
+              <img
+                src={fotos[0]?.mini ?? rutaPoster(producto, colorId)}
+                alt=""
+                className={`size-full ${fotos.length ? "object-cover" : "object-contain p-1"}`}
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 font-semibold">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-rojo text-white">
+                  <IconoTilde className="size-3.5" />
+                </span>
+                Agregada al carrito
+              </p>
+              <p className="mt-1 truncate text-[0.9375rem] text-tinta-2">
+                {aviso.cantidad} × {producto.nombre}
+                {aviso.variante ? ` · ${aviso.variante}` : ""}
+              </p>
+              <Link
+                href="/carrito"
+                className="enlace mt-1 inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold"
+              >
+                Ver el carrito <IconoFlecha className="size-4" />
+              </Link>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAvisoVisible(false)}
+              aria-label="Cerrar el aviso"
+              className="-mt-1.5 -mr-1.5 grid size-11 shrink-0 place-items-center rounded-md text-tinta-2 transition-[color,transform] duration-150 ease-salida hover:text-tinta active:scale-[0.94]"
+            >
+              <IconoCerrar className="size-5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Barra fija, solo en celular */}
