@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { HeroImpresion } from "@/components/inicio/HeroImpresion";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
@@ -6,6 +7,9 @@ import { negocio } from "@/data/tienda";
 import { productosEstrella } from "@/lib/catalogo";
 import { precio } from "@/lib/formato";
 import { linkWhatsApp } from "@/lib/whatsapp";
+
+// El título y la descripción vienen del layout; acá solo se fija la dirección canónica del inicio.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const PASOS = [
   ["Nos contás la idea", "Con una descripción o una foto de referencia."],

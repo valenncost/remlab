@@ -16,11 +16,31 @@ export async function generateMetadata({ params }: PageProps<"/producto/[slug]">
   const { slug } = await params;
   const producto = buscarProducto(slug);
   if (!producto) return {};
+  const descripcion = resumir(producto.descripcion);
+  const imagen = producto.fotos > 0 ? fotosDe(producto)[0].grande : "/og.jpg";
   return {
     title: producto.nombre,
-    description: producto.descripcion.slice(0, 155),
+    description: descripcion,
     alternates: { canonical: `/producto/${producto.slug}` },
+    // Al definir openGraph acá, reemplaza al del layout completo: se repiten los datos fijos.
+    openGraph: {
+      type: "website",
+      locale: "es_AR",
+      siteName: negocio.nombre,
+      url: `/producto/${producto.slug}`,
+      title: `${producto.nombre} · ${negocio.nombre}`,
+      description: descripcion,
+      images: [{ url: imagen, alt: producto.nombre }],
+    },
+    twitter: { card: "summary_large_image", images: [imagen] },
   };
+}
+
+/** Descripción corta para buscadores: hasta ~155 caracteres, cortada en una palabra entera. */
+function resumir(texto: string, largo = 155): string {
+  if (texto.length <= largo) return texto;
+  const corte = texto.slice(0, largo - 1);
+  return `${corte.slice(0, corte.lastIndexOf(" ")).replace(/[,;:.\s]+$/, "")}…`;
 }
 
 export default function PaginaProducto({ params }: PageProps<"/producto/[slug]">) {
@@ -74,7 +94,12 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
     "@type": "Product",
     name: producto.nombre,
     description: producto.descripcion,
-    image: `https://${negocio.dominio}${miniatura(producto)}`,
+    url: `https://${negocio.dominio}/producto/${producto.slug}`,
+    image:
+      producto.fotos > 0
+        ? fotosDe(producto).map((f) => `https://${negocio.dominio}${f.grande}`)
+        : [`https://${negocio.dominio}${miniatura(producto)}`],
+    category: nombreCategoria(producto.categoria),
     brand: { "@type": "Brand", name: negocio.nombre },
     // Sin precio cargado no se publica oferta (undefined no se escribe en el JSON).
     offers: producto.precio === null ? undefined : {
@@ -89,11 +114,28 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
     },
   };
 
+  const migas = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Inicio", item: `https://${negocio.dominio}/` },
+      { "@type": "ListItem", position: 2, name: "Catálogo", item: `https://${negocio.dominio}/catalogo` },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: producto.nombre,
+        item: `https://${negocio.dominio}/producto/${producto.slug}`,
+      },
+    ],
+  };
+
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(datosEstructurados).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([datosEstructurados, migas]).replace(/</g, "\\u003c"),
+        }}
       />
       <div className="ancho pt-[calc(var(--alto-header)+1.25rem)] pb-20 lg:pt-[calc(var(--alto-header)+2rem)]">
         <nav aria-label="Ubicación" className="text-[0.9375rem] text-tinta-2">
