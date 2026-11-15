@@ -50,3 +50,6 @@ next-env.d.ts
 
 # vista previa para el cliente (se genera con npm run vista-previa)
 /vista-previa/
+
+# pruebas del panel: capturas y contraseñas de prueba
+/pruebas/.tmp/

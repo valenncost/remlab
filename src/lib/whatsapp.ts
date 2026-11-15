@@ -1,56 +1,81 @@
-import { negocio } from "@/data/tienda";
 import { buscarProducto, colorPorId, nombreDeOpcion } from "./catalogo";
 import { precio } from "./formato";
 import type { LineaCarrito } from "./carrito";
+import type { Negocio, Tienda } from "./tipos";
 
 /** Link que abre WhatsApp con el mensaje ya escrito. */
-export function linkWhatsApp(mensaje?: string): string {
+export function linkWhatsApp(negocio: Negocio, mensaje?: string): string {
   const base = `https://wa.me/${negocio.whatsapp}`;
   return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
 }
 
-export function mensajeConsulta(nombreProducto: string): string {
+export function mensajeConsulta(negocio: Negocio, nombreProducto: string): string {
   return `Hola ${negocio.nombre}, quería consultar por: ${nombreProducto}.`;
 }
 
-export function mensajeConsultaPrecio(nombreProducto: string): string {
+export function mensajeConsultaPrecio(negocio: Negocio, nombreProducto: string): string {
   return `Hola ${negocio.nombre}, quería consultar precio y disponibilidad de: ${nombreProducto}.`;
 }
 
 export type Entrega = "envio" | "retiro";
 
-export const TEXTO_ENTREGA: Record<Entrega, string> = {
-  envio: `Envío por ${negocio.envios.empresa} (a coordinar por WhatsApp)`,
-  retiro: `${negocio.retiro.publico} (${negocio.retiro.costo.toLowerCase()})`,
-};
+export function textoEntrega(negocio: Negocio, entrega: Entrega): string {
+  return entrega === "envio"
+    ? `Envío por ${negocio.envios.empresa} (a coordinar por WhatsApp)`
+    : `${negocio.retiro.publico} (${negocio.retiro.costo.toLowerCase()})`;
+}
 
-export function mensajePedido(lineas: LineaCarrito[], entrega: Entrega): string {
+/** Texto de la variante elegida: "color rojo, luz cálida". Vacío si la pieza no tiene variantes. */
+export function varianteDeLinea(tienda: Tienda, linea: LineaCarrito): string {
+  const producto = buscarProducto(tienda, linea.slug);
+  if (!producto) return "";
+  const variantes: string[] = [];
+  if (linea.color) variantes.push(`color ${colorPorId(tienda, linea.color)?.nombre ?? linea.color}`);
+  if (linea.opcion && producto.opcion) {
+    const valor = nombreDeOpcion(producto, linea.opcion) ?? linea.opcion;
+    variantes.push(`${producto.opcion.nombre.toLowerCase()} ${valor.toLowerCase()}`);
+  }
+  return variantes.join(", ");
+}
+
+export interface DatosDelPedido {
+  entrega: Entrega;
+  /** Número del pedido guardado en el panel. Sin número, el pedido viaja solo por WhatsApp. */
+  numero?: number;
+  nombre?: string;
+  direccion?: string;
+  nota?: string;
+}
+
+export function mensajePedido(tienda: Tienda, lineas: LineaCarrito[], datos: DatosDelPedido): string {
+  const { negocio } = tienda;
   let total = 0;
   const detalle = lineas.flatMap((linea) => {
-    const producto = buscarProducto(linea.slug);
+    const producto = buscarProducto(tienda, linea.slug);
     if (!producto || producto.precio === null) return [];
     const subtotal = producto.precio * linea.cantidad;
     total += subtotal;
-
-    const variantes: string[] = [];
-    if (linea.color) variantes.push(`color ${colorPorId(linea.color)?.nombre ?? linea.color}`);
-    if (linea.opcion && producto.opcion) {
-      const valor = nombreDeOpcion(producto, linea.opcion) ?? linea.opcion;
-      variantes.push(`${producto.opcion.nombre.toLowerCase()} ${valor.toLowerCase()}`);
-    }
-    const extra = variantes.length ? `, ${variantes.join(", ")}` : "";
-    return [`• ${linea.cantidad} × ${producto.nombre}${extra}: ${precio(subtotal)}`];
+    const variante = varianteDeLinea(tienda, linea);
+    return [`• ${linea.cantidad} × ${producto.nombre}${variante ? `, ${variante}` : ""}: ${precio(subtotal)}`];
   });
 
+  const dato = (etiqueta: string, valor?: string) =>
+    valor?.trim() ? [`${etiqueta}: ${valor.trim()}`] : [];
+
   return [
-    `Hola ${negocio.nombre}, quiero hacer este pedido:`,
+    datos.numero
+      ? `Hola ${negocio.nombre}, hice el pedido #${datos.numero} en la web:`
+      : `Hola ${negocio.nombre}, quiero hacer este pedido:`,
     "",
     ...detalle,
     "",
     `Total sin envío: ${precio(total)}`,
-    `Entrega: ${TEXTO_ENTREGA[entrega]}`,
+    `Entrega: ${textoEntrega(negocio, datos.entrega)}`,
+    ...dato("Dirección", datos.entrega === "envio" ? datos.direccion : ""),
+    ...dato("Nombre", datos.nombre),
+    ...dato("Nota", datos.nota),
     "",
-    entrega === "envio"
+    datos.entrega === "envio"
       ? "¿Me pasan el costo del envío y cómo pagar?"
       : "¿Me confirman el pedido y cómo pagar?",
   ].join("\n");
@@ -66,7 +91,7 @@ export interface PedidoPersonalizado {
   tieneFoto: boolean;
 }
 
-export function mensajePersonalizado(p: PedidoPersonalizado): string {
+export function mensajePersonalizado(negocio: Negocio, p: PedidoPersonalizado): string {
   const dato = (etiqueta: string, valor: string) =>
     valor.trim() ? [`${etiqueta}: ${valor.trim()}`] : [];
 

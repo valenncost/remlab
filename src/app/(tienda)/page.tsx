@@ -3,23 +3,24 @@ import Link from "next/link";
 import { HeroImpresion } from "@/components/inicio/HeroImpresion";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
 import { IconoFlecha } from "@/components/sitio/Iconos";
-import { negocio } from "@/data/tienda";
 import { productosEstrella } from "@/lib/catalogo";
 import { precio } from "@/lib/formato";
+import { obtenerTienda } from "@/lib/tienda";
 import { linkWhatsApp } from "@/lib/whatsapp";
 
 // El título y la descripción vienen del layout; acá solo se fija la dirección canónica del inicio.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-const PASOS = [
-  ["Nos contás la idea", "Con una descripción o una foto de referencia."],
-  ["Te cotizamos", "Según las horas de impresión, los gramos de material y las horas de diseño."],
-  ["Te la entregamos", `En ${negocio.personalizados.entrega}.`],
-];
-
-export default function Inicio() {
-  const estrellas = productosEstrella();
+export default async function Inicio() {
+  const tienda = await obtenerTienda();
+  const { negocio } = tienda;
+  const estrellas = productosEstrella(tienda);
   const { personalizados } = negocio;
+  const PASOS = [
+    ["Nos contás la idea", "Con una descripción o una foto de referencia."],
+    ["Te cotizamos", "Según las horas de impresión, los gramos de material y las horas de diseño."],
+    ["Te la entregamos", `En ${personalizados.entrega}.`],
+  ];
 
   return (
     <>
@@ -61,7 +62,7 @@ export default function Inicio() {
             <ul className="mt-4 flex flex-col text-[1.0625rem]">
               <li>
                 <a
-                  href={linkWhatsApp()}
+                  href={linkWhatsApp(negocio)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="enlace inline-flex min-h-11 items-center"
@@ -197,7 +198,7 @@ export default function Inicio() {
           </p>
           <div className="mt-9 flex flex-col gap-3 xs:flex-row">
             <a
-              href={linkWhatsApp(`Hola ${negocio.nombre}, tengo una idea para imprimir.`)}
+              href={linkWhatsApp(negocio, `Hola ${negocio.nombre}, tengo una idea para imprimir.`)}
               target="_blank"
               rel="noopener noreferrer"
               className="boton boton-rojo"

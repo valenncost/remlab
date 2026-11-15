@@ -1,25 +1,26 @@
-import { categorias, filamentos, productos } from "@/data/tienda";
 import { pintura, type Pintura } from "./pintura";
-import type { CategoriaId, Filamento, Producto } from "./tipos";
+import type { CategoriaId, Filamento, Foto, Producto, Tienda } from "./tipos";
 
-export function buscarProducto(slug: string): Producto | undefined {
-  return productos.find((p) => p.slug === slug);
+export type { Foto } from "./tipos";
+
+export function buscarProducto(tienda: Tienda, slug: string): Producto | undefined {
+  return tienda.productos.find((p) => p.slug === slug);
 }
 
-export function productosEstrella(): Producto[] {
-  return productos.filter((p) => p.estrella);
+export function productosEstrella(tienda: Tienda): Producto[] {
+  return tienda.productos.filter((p) => p.estrella);
 }
 
-export function productosDeCategoria(id: CategoriaId | null): Producto[] {
-  return id ? productos.filter((p) => p.categoria === id) : productos;
+export function productosDeCategoria(tienda: Tienda, id: CategoriaId | null): Producto[] {
+  return id ? tienda.productos.filter((p) => p.categoria === id) : tienda.productos;
 }
 
-export function nombreCategoria(id: CategoriaId): string {
-  return categorias.find((c) => c.id === id)?.nombre ?? id;
+export function nombreCategoria(tienda: Tienda, id: CategoriaId): string {
+  return tienda.categorias.find((c) => c.id === id)?.nombre ?? id;
 }
 
-export function esCategoria(valor: string | null | undefined): valor is CategoriaId {
-  return categorias.some((c) => c.id === valor);
+export function esCategoria(tienda: Tienda, valor: string | null | undefined): valor is CategoriaId {
+  return tienda.categorias.some((c) => c.id === valor);
 }
 
 export interface ColorDeProducto extends Filamento {
@@ -27,14 +28,14 @@ export interface ColorDeProducto extends Filamento {
 }
 
 /** Colores de un producto, ya resueltos contra la lista de filamentos. */
-export function coloresDe(producto: Producto): ColorDeProducto[] {
+export function coloresDe(tienda: Tienda, producto: Producto): ColorDeProducto[] {
   return producto.colores
-    .filter((id) => filamentos[id])
-    .map((id) => ({ id, ...filamentos[id] }));
+    .filter((id) => tienda.filamentos[id])
+    .map((id) => ({ id, ...tienda.filamentos[id] }));
 }
 
-export function colorPorId(id: string): ColorDeProducto | undefined {
-  return filamentos[id] ? { id, ...filamentos[id] } : undefined;
+export function colorPorId(tienda: Tienda, id: string): ColorDeProducto | undefined {
+  return tienda.filamentos[id] ? { id, ...tienda.filamentos[id] } : undefined;
 }
 
 /** `true` si el cliente puede elegir entre varios colores (y se muestra el selector). */
@@ -47,11 +48,12 @@ export function nombreDeOpcion(producto: Producto, valorId: string): string | un
 }
 
 export function pinturaDe(
+  tienda: Tienda,
   producto: Producto,
   colorId?: string | null,
   opcionId?: string | null,
 ): Pintura {
-  return pintura(producto, filamentos, colorId, opcionId);
+  return pintura(producto, tienda.filamentos, colorId, opcionId);
 }
 
 /**
@@ -64,22 +66,17 @@ export function rutaPoster(producto: Producto, color?: string): string {
   return `/posters/${producto.slug}-${id}.webp`;
 }
 
-export interface Foto {
-  /** Para la galería del producto. */
-  grande: string;
-  /** Para tarjetas, carrito y tiras de miniaturas. */
-  mini: string;
-}
-
-/** Fotos del producto, en orden. Las arma `npm run fotos`. */
+/** Fotos del producto, en orden. */
 export function fotosDe(producto: Producto): Foto[] {
-  return Array.from({ length: producto.fotos }, (_, i) => ({
-    grande: `/fotos/${producto.slug}-${i + 1}.webp`,
-    mini: `/fotos/${producto.slug}-${i + 1}-m.webp`,
-  }));
+  return producto.fotos;
 }
 
 /** Imagen chica del producto: su primera foto o, si no tiene, la portada del modelo 3D. */
 export function miniatura(producto: Producto, color?: string): string {
-  return producto.fotos > 0 ? fotosDe(producto)[0].mini : rutaPoster(producto, color);
+  return producto.fotos.length > 0 ? producto.fotos[0].mini : rutaPoster(producto, color);
+}
+
+/** Dirección completa de un archivo: las fotos subidas desde el panel ya la traen; las del sitio no. */
+export function urlAbsoluta(dominio: string, ruta: string): string {
+  return /^https?:\/\//.test(ruta) ? ruta : `https://${dominio}${ruta}`;
 }

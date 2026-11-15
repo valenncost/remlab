@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { buscarProducto } from "./catalogo";
+import type { Tienda } from "./tipos";
 
 export interface LineaCarrito {
   slug: string;
@@ -26,15 +27,15 @@ function leer(): LineaCarrito[] {
     if (!crudo) return VACIO;
     const datos: unknown = JSON.parse(crudo);
     if (!Array.isArray(datos)) return VACIO;
-    // Descarta líneas rotas o de productos que ya no existen.
+    // Descarta líneas rotas. Las de productos que ya no existen se filtran al mostrar
+    // (lineasVigentes), porque el catálogo llega del servidor.
     return datos.filter(
       (l): l is LineaCarrito =>
         typeof l?.slug === "string" &&
         typeof l?.color === "string" &&
         typeof l?.opcion === "string" &&
         Number.isInteger(l?.cantidad) &&
-        l.cantidad > 0 &&
-        Boolean(buscarProducto(l.slug)),
+        l.cantidad > 0,
     );
   } catch {
     return VACIO;
@@ -123,13 +124,21 @@ export function vaciar() {
   guardar(VACIO);
 }
 
+/** Las líneas cuyo producto sigue en el catálogo y tiene precio. */
+export function lineasVigentes(tienda: Tienda, carrito: LineaCarrito[]): LineaCarrito[] {
+  return carrito.filter((l) => {
+    const producto = buscarProducto(tienda, l.slug);
+    return producto !== undefined && producto.precio !== null;
+  });
+}
+
 export function unidades(carrito: LineaCarrito[]): number {
   return carrito.reduce((suma, l) => suma + l.cantidad, 0);
 }
 
-export function total(carrito: LineaCarrito[]): number {
+export function total(tienda: Tienda, carrito: LineaCarrito[]): number {
   return carrito.reduce(
-    (suma, l) => suma + (buscarProducto(l.slug)?.precio ?? 0) * l.cantidad,
+    (suma, l) => suma + (buscarProducto(tienda, l.slug)?.precio ?? 0) * l.cantidad,
     0,
   );
 }

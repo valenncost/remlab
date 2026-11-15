@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { IconoCerrar, IconoImagen } from "@/components/sitio/Iconos";
-import { filamentos } from "@/data/tienda";
+import { useTienda } from "@/components/sitio/ProveedorTienda";
 import { linkWhatsApp, mensajePersonalizado } from "@/lib/whatsapp";
 
 const TAMANOS = [
@@ -20,6 +20,7 @@ const etiqueta = "block text-[0.9375rem] font-medium";
 
 export function FormularioPedido() {
   const id = useId();
+  const { negocio, filamentos } = useTienda();
   const entradaFoto = useRef<HTMLInputElement>(null);
   const [foto, setFoto] = useState<File | null>(null);
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export function FormularioPedido() {
     }
     setError("");
 
-    const texto = mensajePersonalizado({
+    const texto = mensajePersonalizado(negocio, {
       nombre: leer("nombre"),
       idea,
       uso: leer("uso"),
@@ -72,7 +73,7 @@ export function FormularioPedido() {
     setPuedeCompartir(
       Boolean(foto && typeof navigator.canShare === "function" && navigator.canShare({ files: [foto] })),
     );
-    window.open(linkWhatsApp(texto), "_blank", "noopener,noreferrer");
+    window.open(linkWhatsApp(negocio, texto), "_blank", "noopener,noreferrer");
     setEnviado(true);
   };
 
@@ -232,7 +233,7 @@ export function FormularioPedido() {
                   </button>
                 )}
                 <a
-                  href={linkWhatsApp(mensaje)}
+                  href={linkWhatsApp(negocio, mensaje)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="boton boton-linea boton-chico"

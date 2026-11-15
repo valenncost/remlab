@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
-import { negocio, productos } from "@/data/tienda";
+import { urlAbsoluta } from "@/lib/catalogo";
+import { obtenerTienda } from "@/lib/tienda";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const { negocio, productos } = await obtenerTienda();
   const base = `https://${negocio.dominio}`;
   return [
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
@@ -12,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.7,
       // Las fotos de cada pieza, para que Google las asocie a su página.
-      images: Array.from({ length: p.fotos }, (_, i) => `${base}/fotos/${p.slug}-${i + 1}.webp`),
+      images: p.fotos.map((f) => urlAbsoluta(negocio.dominio, f.grande)),
     })),
   ];
 }

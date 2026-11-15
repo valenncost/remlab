@@ -2,6 +2,9 @@
 // tanto la tienda como el script que genera las portadas.
 import type { Filamento, Producto } from "./tipos";
 
+/** Lo que hace falta saber del producto para pintarlo (sirve también para los datos de arranque). */
+type ProductoPintable = Pick<Producto, "colorModo" | "colores" | "opcion">;
+
 /**
  * Convención de nombres de material en los GLB:
  *  - "filamento":     la pieza entera (un solo color o color elegido por el cliente)
@@ -24,7 +27,7 @@ function atenuar(hex: string, factor: number): string {
 }
 
 export function pintura(
-  producto: Producto,
+  producto: ProductoPintable,
   filamentos: Record<string, Filamento>,
   colorId?: string | null,
   opcionId?: string | null,

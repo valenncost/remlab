@@ -1,11 +1,13 @@
 /**
- * ÚNICO ARCHIVO DE DATOS DE LA TIENDA
+ * DATOS DE ARRANQUE Y DE RESPALDO DE LA TIENDA
  *
- * Todo lo que cambia en el negocio se edita acá: contacto, envíos, medios de
- * pago, colores de filamento, categorías y productos.
- * Ningún otro archivo tiene datos escritos adentro.
+ * Desde que existe el panel (/panel), los productos, las categorías, los colores
+ * y los datos del negocio se editan ahí y viven en la base de datos.
+ * Este archivo queda para dos cosas:
+ *   1. Cargar la base la primera vez ("Cargar el catálogo de la tienda" en el panel).
+ *   2. Respaldo: si la base no está conectada o no responde, la tienda muestra esto.
  */
-import type { Categoria, Filamento, Negocio, Producto } from "../lib/tipos";
+import type { Categoria, Filamento, Negocio, ProductoSemilla } from "../lib/tipos";
 
 /**
  * Mientras esto esté en `true`, la página de cada producto avisa que el modelo
@@ -86,7 +88,7 @@ export const filamentos: Record<string, Filamento> = {
   "beige-arena": { nombre: "Beige arena", hex: "#d6c3a0" },
 };
 
-export const productos: Producto[] = [
+export const productos: ProductoSemilla[] = [
   {
     slug: "lampara-de-luna",
     nombre: "Lámpara de luna",

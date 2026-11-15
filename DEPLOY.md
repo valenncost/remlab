@@ -33,7 +33,7 @@ No lo armes con "Enviar a → Carpeta comprimida" de Windows sobre la carpeta `r
    | Comando de build | `build` (o `npm run build`) |
    | Carpeta de salida | `.next` |
    | Archivo de entrada | vacío (no se usa con Next.js) |
-   | Variables de entorno | ninguna |
+   | Variables de entorno | ninguna (la conexión con la base está en `src/data/conexion.ts`; ver `PANEL.md`) |
 
 4. **Deploy**. La primera vez tarda unos minutos.
 5. En **Dominios**, apuntá `remlab3d.com` a esta app y activá el certificado SSL (HTTPS). El botón de realidad aumentada solo funciona con HTTPS.

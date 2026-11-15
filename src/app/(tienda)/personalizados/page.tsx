@@ -1,26 +1,28 @@
 import type { Metadata } from "next";
 import { FormularioPedido } from "@/components/personalizados/FormularioPedido";
-import { negocio } from "@/data/tienda";
 import { precio } from "@/lib/formato";
+import { obtenerTienda } from "@/lib/tienda";
 
-const { personalizados } = negocio;
+export async function generateMetadata(): Promise<Metadata> {
+  const { personalizados } = (await obtenerTienda()).negocio;
+  return {
+    title: "Piezas a medida",
+    description: `Piezas personalizadas impresas en 3D: ${personalizados.hacen.join(", ").toLowerCase()}. Desde ${precio(personalizados.desde)}, entrega en ${personalizados.entrega}.`,
+    alternates: { canonical: "/personalizados" },
+  };
+}
 
-export const metadata: Metadata = {
-  title: "Piezas a medida",
-  description: `Piezas personalizadas impresas en 3D: ${personalizados.hacen.join(", ").toLowerCase()}. Desde ${precio(personalizados.desde)}, entrega en ${personalizados.entrega}.`,
-  alternates: { canonical: "/personalizados" },
-};
+export default async function Personalizados() {
+  const { personalizados } = (await obtenerTienda()).negocio;
+  const PASOS = [
+    ["Contanos la idea", "Con una descripción alcanza. Si tenés una foto o un dibujo, mejor."],
+    [
+      "Te cotizamos",
+      `Según las horas de impresión, los gramos de material y las horas de diseño. Desde ${precio(personalizados.desde)}.`,
+    ],
+    ["Te la entregamos", `En ${personalizados.entrega}, por envío o retiro en persona.`],
+  ];
 
-const PASOS = [
-  ["Contanos la idea", "Con una descripción alcanza. Si tenés una foto o un dibujo, mejor."],
-  [
-    "Te cotizamos",
-    `Según las horas de impresión, los gramos de material y las horas de diseño. Desde ${precio(personalizados.desde)}.`,
-  ],
-  ["Te la entregamos", `En ${personalizados.entrega}, por envío o retiro en persona.`],
-];
-
-export default function Personalizados() {
   return (
     <div className="ancho grid grid-cols-[minmax(0,1fr)] gap-12 pt-[calc(var(--alto-header)+2.5rem)] pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-20 lg:pt-[calc(var(--alto-header)+4rem)]">
       <div className="lg:sticky lg:top-[calc(var(--alto-header)+4rem)] lg:self-start">

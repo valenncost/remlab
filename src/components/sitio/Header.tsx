@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { unidades, useCarrito } from "@/lib/carrito";
+import { lineasVigentes, unidades, useCarrito } from "@/lib/carrito";
 import { IconoBolsa, IconoCerrar, IconoMenu } from "./Iconos";
 import { Logo } from "./Logo";
+import { useTienda } from "./ProveedorTienda";
 
 const ENLACES = [
   { href: "/catalogo", texto: "Catálogo" },
@@ -16,7 +17,7 @@ const ENLACES = [
 
 export function Header({ whatsapp }: { whatsapp: string }) {
   const ruta = usePathname();
-  const cantidad = unidades(useCarrito());
+  const cantidad = unidades(lineasVigentes(useTienda(), useCarrito()));
   const [conFondo, setConFondo] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const botonMenu = useRef<HTMLButtonElement>(null);

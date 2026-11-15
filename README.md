@@ -76,3 +76,7 @@ public/models|posters     modelos y portadas
 ## Etapa 2 (pendiente)
 
 Pago con Mercado Pago. Hoy el carrito termina en un mensaje de WhatsApp con el pedido armado (con envío o retiro). La confirmación con la dirección de retiro también queda para esa etapa.
+
+## Panel
+
+La tienda tiene un panel en `/panel` para manejar pedidos, productos, clientes y datos del negocio. Cómo funciona, cómo se conecta a la base de datos y cómo se prueba: ver `PANEL.md`.

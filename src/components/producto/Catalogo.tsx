@@ -3,20 +3,25 @@
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { categorias } from "@/data/tienda";
+import { useTienda } from "@/components/sitio/ProveedorTienda";
 import { esCategoria, productosDeCategoria } from "@/lib/catalogo";
 import type { CategoriaId } from "@/lib/tipos";
 import { TarjetaProducto } from "./TarjetaProducto";
 
 /** Lee la categoría de la dirección: /catalogo?categoria=lamparas */
 export function CatalogoFiltrable() {
+  const tienda = useTienda();
   const pedida = useSearchParams().get("categoria");
-  return <VistaCatalogo categoria={esCategoria(pedida) ? pedida : null} />;
+  return <VistaCatalogo categoria={esCategoria(tienda, pedida) ? pedida : null} />;
 }
 
 export function VistaCatalogo({ categoria }: { categoria: CategoriaId | null }) {
-  const visibles = productosDeCategoria(categoria);
-  const filtros = [{ id: null, nombre: "Todo" }, ...categorias];
+  const tienda = useTienda();
+  const visibles = productosDeCategoria(tienda, categoria);
+  const filtros: { id: CategoriaId | null; nombre: string }[] = [
+    { id: null, nombre: "Todo" },
+    ...tienda.categorias,
+  ];
 
   return (
     <>

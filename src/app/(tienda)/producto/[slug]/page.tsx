@@ -5,19 +5,24 @@ import { Suspense } from "react";
 import { preload } from "react-dom";
 import { FichaProducto } from "@/components/producto/FichaProducto";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
-import { negocio, productos } from "@/data/tienda";
-import { buscarProducto, fotosDe, miniatura, nombreCategoria } from "@/lib/catalogo";
+import { buscarProducto, fotosDe, miniatura, nombreCategoria, urlAbsoluta } from "@/lib/catalogo";
+import { obtenerTienda } from "@/lib/tienda";
 
-export function generateStaticParams() {
+// Las piezas que existen al compilar quedan generadas; las que se sumen después
+// desde el panel se arman la primera vez que alguien las visita.
+export async function generateStaticParams() {
+  const { productos } = await obtenerTienda();
   return productos.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/producto/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const producto = buscarProducto(slug);
+  const tienda = await obtenerTienda();
+  const { negocio } = tienda;
+  const producto = buscarProducto(tienda, slug);
   if (!producto) return {};
   const descripcion = resumir(producto.descripcion);
-  const imagen = producto.fotos > 0 ? fotosDe(producto)[0].grande : "/og.jpg";
+  const imagen = producto.fotos.length > 0 ? fotosDe(producto)[0].grande : "/og.jpg";
   return {
     title: producto.nombre,
     description: descripcion,
@@ -73,11 +78,13 @@ function Esqueleto() {
 
 async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params">) {
   const { slug } = await params;
-  const producto = buscarProducto(slug);
+  const tienda = await obtenerTienda();
+  const { negocio, productos } = tienda;
+  const producto = buscarProducto(tienda, slug);
   if (!producto) notFound();
 
   // La foto principal es lo más grande de la pantalla: se pide antes que el resto.
-  if (producto.fotos > 0) {
+  if (producto.fotos.length > 0) {
     preload(fotosDe(producto)[0].grande, { as: "image", fetchPriority: "high" });
   }
 
@@ -96,10 +103,10 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
     description: producto.descripcion,
     url: `https://${negocio.dominio}/producto/${producto.slug}`,
     image:
-      producto.fotos > 0
-        ? fotosDe(producto).map((f) => `https://${negocio.dominio}${f.grande}`)
-        : [`https://${negocio.dominio}${miniatura(producto)}`],
-    category: nombreCategoria(producto.categoria),
+      producto.fotos.length > 0
+        ? fotosDe(producto).map((f) => urlAbsoluta(negocio.dominio, f.grande))
+        : [urlAbsoluta(negocio.dominio, miniatura(producto))],
+    category: nombreCategoria(tienda, producto.categoria),
     brand: { "@type": "Brand", name: negocio.nombre },
     // Sin precio cargado no se publica oferta (undefined no se escribe en el JSON).
     offers: producto.precio === null ? undefined : {
@@ -149,7 +156,7 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
             href={`/catalogo?categoria=${producto.categoria}`}
             className="enlace inline-flex min-h-11 items-center hover:text-tinta"
           >
-            {nombreCategoria(producto.categoria)}
+            {nombreCategoria(tienda, producto.categoria)}
           </Link>
         </nav>
 

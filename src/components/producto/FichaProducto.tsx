@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconoAR, IconoCerrar, IconoFlecha, IconoGirar, IconoTilde } from "@/components/sitio/Iconos";
+import { useTienda } from "@/components/sitio/ProveedorTienda";
 import { SelectorColor } from "@/components/visor/SelectorColor";
 import { SelectorOpcion } from "@/components/visor/SelectorOpcion";
 import { Visor3D } from "@/components/visor/Visor3D";
-import { modelosProvisorios } from "@/data/tienda";
 import { agregar } from "@/lib/carrito";
 import {
   coloresDe,
@@ -35,7 +35,9 @@ function AConfirmar() {
 type Vista = number | "3d";
 
 export function FichaProducto({ producto }: { producto: Producto }) {
-  const colores = coloresDe(producto);
+  const tienda = useTienda();
+  const { negocio, modelosProvisorios } = tienda;
+  const colores = useMemo(() => coloresDe(tienda, producto), [tienda, producto]);
   const fotos = fotosDe(producto);
   const conSelector = tieneSelectorDeColor(producto);
   const conPrecio = producto.precio !== null;
@@ -53,18 +55,18 @@ export function FichaProducto({ producto }: { producto: Producto }) {
   const accionPrincipal = useRef<HTMLDivElement>(null);
   const colorActual = colores.find((c) => c.id === colorId) ?? colores[0];
   const pintura = useMemo(
-    () => pinturaDe(producto, conSelector ? colorId : null, opcionId),
-    [producto, conSelector, colorId, opcionId],
+    () => pinturaDe(tienda, producto, conSelector ? colorId : null, opcionId),
+    [tienda, producto, conSelector, colorId, opcionId],
   );
 
   // Si se llega con ?color=azul, arranca con ese color.
   useEffect(() => {
     if (!conSelector) return;
     const pedido = new URLSearchParams(window.location.search).get("color");
-    const encontrado = coloresDe(producto).find((c) => c.id === pedido);
+    const encontrado = colores.find((c) => c.id === pedido);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la URL solo se puede leer en el navegador
     if (encontrado) setColorId(encontrado.id);
-  }, [producto, conSelector]);
+  }, [colores, conSelector]);
 
   // En el celular, la barra fija aparece cuando la acción principal sale de la pantalla.
   useEffect(() => {
@@ -135,7 +137,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
     </span>
   );
 
-  const enlaceConsulta = linkWhatsApp(mensajeConsultaPrecio(producto.nombre));
+  const enlaceConsulta = linkWhatsApp(negocio, mensajeConsultaPrecio(negocio, producto.nombre));
   const nombreColores = colores.map((c) => c.nombre.toLowerCase());
   const coloresEnTexto =
     nombreColores.length > 1
@@ -191,7 +193,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
               )
             )}
             <span className="dato pointer-events-none absolute top-3 left-3 rounded-md bg-fondo/75 px-2 py-1 text-tinta backdrop-blur-sm">
-              {nombreCategoria(producto.categoria)}
+              {nombreCategoria(tienda, producto.categoria)}
             </span>
           </div>
 
@@ -305,7 +307,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
           {conPrecio && (
             <div className="mt-4 flex min-h-11 flex-wrap items-center gap-x-6 gap-y-1 text-[0.9375rem]">
               <a
-                href={linkWhatsApp(mensajeConsulta(producto.nombre))}
+                href={linkWhatsApp(negocio, mensajeConsulta(negocio, producto.nombre))}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="enlace text-tinta-2 hover:text-tinta"
@@ -366,7 +368,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
             )}
             <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">
               <dt className="text-tinta-2">Categoría</dt>
-              <dd>{nombreCategoria(producto.categoria)}</dd>
+              <dd>{nombreCategoria(tienda, producto.categoria)}</dd>
             </div>
             {producto.modelo && (
               <div className="grid grid-cols-[9rem_1fr] gap-4 border-b border-linea py-3.5">

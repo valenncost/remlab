@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
-import { negocio } from "@/data/tienda";
+import { obtenerTienda } from "@/lib/tienda";
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const { negocio } = await obtenerTienda();
   return {
-    rules: { userAgent: "*", allow: "/", disallow: "/carrito" },
+    rules: { userAgent: "*", allow: "/", disallow: ["/carrito", "/panel", "/api/"] },
     sitemap: `https://${negocio.dominio}/sitemap.xml`,
   };
 }

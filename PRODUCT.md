@@ -30,13 +30,13 @@ La pieza se puede girar, acercar, cambiar de color en vivo (en los productos con
 - Envíos por Vía Cargo en la ciudad, ciudades cercanas y otras provincias; el costo depende de la distancia y se coordina por WhatsApp. Retiro en persona en Bosque Alto, gratis.
 - Pagos: Mercado Pago, transferencia y efectivo (efectivo solo para retiro en persona).
 - Uso mayoritariamente móvil; el 3D tiene que andar fluido en celulares.
-- Etapa 1: catálogo, producto, personalizados, carrito guardado en el navegador. Etapa 2: pago con Mercado Pago.
+- Etapa 1: catálogo, producto, personalizados, carrito guardado en el navegador. Etapa 2 (hecha, falta conectar la base): panel en `/panel` con pedidos, productos, clientes y ajustes, sobre Supabase; el carrito guarda el pedido y lo confirma por WhatsApp. Etapa 3: pago con Mercado Pago.
 
 ## Capabilities and Constraints
 
 - Páginas de etapa 1: Inicio (con Nosotros y Envíos), Catálogo (filtros por categoría), Producto, Personalizados, Carrito.
 - Categorías con productos: Lámparas, Decoración, Escritorio y oficina, Fidgets y juguetes.
-- Todos los productos y datos del negocio viven en `src/data/tienda.ts`.
+- Los productos y datos del negocio se editan desde el panel y viven en la base de datos; `src/data/tienda.ts` queda como carga inicial y respaldo (ver `PANEL.md`).
 - Selector de color que cambia el modelo en vivo solo en los productos con varios colores a elegir. Combinaciones fijas y colores únicos se muestran como dato.
 - **La dirección exacta de retiro no se muestra en la web pública**: solo "Retiro en Bosque Alto"; la dirección se pasa en la confirmación del pedido cuando el cliente elige retiro.
 - Las fotos mandan: el catálogo y la ficha de cada producto muestran fotos reales. El modelo 3D queda como una vista más en los 8 productos que lo tienen (y es donde se ve el cambio de color y de luz).

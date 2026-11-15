@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTienda } from "@/components/sitio/ProveedorTienda";
 import { Visor3D } from "@/components/visor/Visor3D";
-import { fotosDe, nombreCategoria, pinturaDe, rutaPoster } from "@/lib/catalogo";
+import { nombreCategoria, pinturaDe, rutaPoster } from "@/lib/catalogo";
 import { precioOConsulta } from "@/lib/formato";
 import type { Producto } from "@/lib/tipos";
 import { EstadoStock } from "./EstadoStock";
@@ -16,8 +17,9 @@ import { EstadoStock } from "./EstadoStock";
 export function TarjetaProducto({ producto, prioridad = false }: { producto: Producto; prioridad?: boolean }) {
   const enlace = useRef<HTMLAnchorElement>(null);
   const [girando, setGirando] = useState(false);
-  const foto = producto.fotos > 0 ? fotosDe(producto)[0].mini : null;
-  const pintura = useMemo(() => pinturaDe(producto), [producto]);
+  const tienda = useTienda();
+  const foto = producto.fotos[0]?.mini ?? null;
+  const pintura = useMemo(() => pinturaDe(tienda, producto), [tienda, producto]);
 
   // Solo para tarjetas con modelo 3D. En pantallas táctiles no hay hover:
   // la pieza gira mientras la tarjeta está bien a la vista.
@@ -79,7 +81,7 @@ export function TarjetaProducto({ producto, prioridad = false }: { producto: Pro
             foto ? "bg-fondo/75 backdrop-blur-sm" : "text-tinta-2"
           }`}
         >
-          {nombreCategoria(producto.categoria)}
+          {nombreCategoria(tienda, producto.categoria)}
         </span>
       </div>
       <div className="mt-3.5 flex flex-col gap-1 px-0.5">

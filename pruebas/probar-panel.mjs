@@ -1,0 +1,427 @@
+// Prueba el panel de punta a punta, en compu y en celular, contra el simulador local
+// (pruebas/simulador.mjs). No toca la base real ni manda nada a internet.
+//
+// Uso:  npm run prueba:panel            compila la tienda contra el simulador y prueba
+//       npm run prueba:panel -- rapido  usa la compilación que ya está en .next
+//
+// Deja capturas de cada pantalla en pruebas/.tmp/capturas/.
+// Ojo: compila con la conexión del simulador. Antes de publicar, volvé a correr `npm run build`.
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SALIDA = path.join(RAIZ, "pruebas", ".tmp", "capturas");
+const PUERTO_BASE = 54321;
+const PUERTO_TIENDA = 3111;
+const origen = `http://localhost:${PUERTO_TIENDA}`;
+const entorno = {
+  ...process.env,
+  NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${PUERTO_BASE}`,
+  NEXT_PUBLIC_SUPABASE_KEY: "prueba",
+};
+const next = path.join(RAIZ, "node_modules", "next", "dist", "bin", "next");
+mkdirSync(SALIDA, { recursive: true });
+
+const hijos = [];
+function levantar(argumentos, listo) {
+  return new Promise((resolver, rechazar) => {
+    const hijo = spawn(process.execPath, argumentos, { cwd: RAIZ, env: entorno });
+    hijos.push(hijo);
+    let salida = "";
+    const mirar = (dato) => {
+      salida += dato;
+      if (salida.includes(listo)) resolver(hijo);
+    };
+    hijo.stdout.on("data", mirar);
+    hijo.stderr.on("data", (d) => {
+      const texto = String(d);
+      if (/error/i.test(texto)) console.error("   [servidor]", texto.trim().slice(0, 300));
+      mirar(d);
+    });
+    hijo.on("exit", (codigo) => rechazar(new Error(`${argumentos[0]} terminó (${codigo}):\n${salida.slice(-600)}`)));
+  });
+}
+const apagar = () => hijos.forEach((h) => h.kill());
+process.on("exit", apagar);
+
+await levantar([path.join("pruebas", "simulador.mjs"), String(PUERTO_BASE)], "Simulador de Supabase");
+if (!process.argv.includes("rapido")) {
+  console.log("Compilando la tienda contra el simulador…");
+  const compilacion = spawnSync(process.execPath, [next, "build", "--webpack"], { cwd: RAIZ, env: entorno, encoding: "utf8" });
+  if (compilacion.status !== 0) {
+    console.error(compilacion.stdout.slice(-3000), compilacion.stderr.slice(-3000));
+    process.exit(1);
+  }
+}
+await levantar([next, "start", "-p", String(PUERTO_TIENDA)], "Ready in");
+
+const require = createRequire(path.join(RAIZ, "package.json"));
+const { chromium } = require("playwright-core");
+const navegador = [
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+].find(existsSync);
+const claves = JSON.parse(readFileSync(path.join(RAIZ, "pruebas", ".tmp", "credenciales.json"), "utf8"));
+const browser = await chromium.launch({ executablePath: navegador, headless: true });
+
+const errores = [];
+let fallas = 0;
+const ok = (nombre, valor, extra = "") => {
+  if (!valor) fallas++;
+  console.log(valor ? "  ok " : "  MAL", nombre, valor ? "" : extra);
+};
+const foto = (pagina, nombre, completa = false) =>
+  pagina.screenshot({ path: path.join(SALIDA, `${nombre}.jpg`), type: "jpeg", quality: 82, fullPage: completa });
+const desborde = (pagina) => pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+function escuchar(pagina, etiqueta) {
+  pagina.on("console", (m) => {
+    if (m.type() !== "error") return;
+    const texto = m.text();
+    // Respuestas esperadas: contraseña equivocada, borrado protegido, una dirección que no existe.
+    if (/status of (400|404|409)/.test(texto)) return;
+    errores.push(`${etiqueta}: ${texto}`);
+  });
+  pagina.on("pageerror", (e) => errores.push(`${etiqueta}: ${e}`));
+}
+
+/** Va a una página del panel y espera a que deje de pedir cosas. Si no para, dice qué quedó pendiente. */
+const pendientes = new Map();
+function seguirRed(pagina) {
+  pagina.on("request", (r) => pendientes.set(r, `${r.method()} ${r.url()}`.slice(0, 140)));
+  pagina.on("requestfinished", (r) => pendientes.delete(r));
+  pagina.on("requestfailed", (r) => pendientes.delete(r));
+}
+async function ir(pagina, ruta) {
+  await pagina.goto(origen + ruta, { waitUntil: "load" });
+  for (let i = 0; i < 40; i++) {
+    await pagina.waitForTimeout(250);
+    if (pendientes.size === 0 && i >= 2) return;
+  }
+  errores.push(`${ruta}: pedidos de red que no terminan: ${[...pendientes.values()].join(" | ")}`);
+}
+
+async function entrar(pagina, email) {
+  await pagina.getByLabel("Mail").fill(email);
+  await pagina.getByLabel("Contraseña").fill(claves[email]);
+  await pagina.getByRole("button", { name: "Entrar", exact: true }).click();
+}
+
+try {
+  const escritorio = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const panel = await escritorio.newPage();
+  escuchar(panel, "panel");
+  seguirRed(panel);
+  const tienda = await escritorio.newPage();
+  escuchar(tienda, "tienda");
+  const piezas = panel.locator("main li:has(a.enlace)");
+
+  console.log("Acceso");
+  await ir(panel, "/panel");
+  ok("pide iniciar sesión", await panel.getByRole("heading", { name: "Entrar al panel" }).isVisible());
+  await foto(panel, "01-entrar");
+  await panel.getByLabel("Mail").fill("panel@remlab.test");
+  await panel.getByLabel("Contraseña").fill("contraseña-equivocada");
+  await panel.getByRole("button", { name: "Entrar", exact: true }).click();
+  await panel.getByText("El mail o la contraseña no coinciden.").waitFor({ timeout: 8000 });
+  ok("contraseña equivocada: avisa", true);
+  await entrar(panel, "ajeno@remlab.test");
+  await panel.getByRole("heading", { name: "Este mail no tiene acceso" }).waitFor({ timeout: 8000 });
+  ok("mail no habilitado: no entra", true);
+  await panel.getByRole("button", { name: "Salir y entrar con otro mail" }).click();
+  await panel.getByRole("heading", { name: "Entrar al panel" }).waitFor();
+  await entrar(panel, "panel@remlab.test");
+
+  console.log("Primera vez");
+  await panel.getByRole("heading", { name: "Bienvenido al panel" }).waitFor({ timeout: 8000 });
+  await foto(panel, "02-primera-vez");
+  await panel.getByRole("button", { name: "Cargar las 27 piezas" }).click();
+  await panel.getByRole("heading", { name: "Hola, Vale" }).waitFor({ timeout: 15000 });
+  ok("carga el catálogo y abre el inicio", true);
+
+  console.log("Productos");
+  await panel.locator("aside nav a[href='/panel/productos']").click();
+  await panel.getByRole("heading", { name: "Productos" }).waitFor();
+  await piezas.first().waitFor();
+  ok("lista 27 piezas", (await piezas.count()) === 27, String(await piezas.count()));
+  await foto(panel, "04-productos");
+
+  await panel.getByRole("button", { name: "Cambiar el precio de Cubo de queso articulado" }).click();
+  await panel.getByLabel("Precio de Cubo de queso articulado").fill("9990");
+  await panel.keyboard.press("Enter");
+  await panel.getByText("Cubo de queso articulado: $9.990.").waitFor({ timeout: 8000 });
+  ok("precio rápido guardado", true);
+  await tienda.goto(origen + "/producto/cubo-de-queso", { waitUntil: "networkidle" });
+  ok("la tienda muestra el precio nuevo", (await tienda.getByText("$9.990").count()) >= 1);
+
+  await panel.getByRole("switch", { name: "Huevo frito: visible en la tienda" }).click();
+  await panel.getByText("Huevo frito quedó oculta.").waitFor({ timeout: 8000 });
+  await panel.waitForTimeout(500); // el aviso a la tienda sale justo después del cartel
+  await tienda.goto(origen + "/catalogo", { waitUntil: "networkidle" });
+  ok("la tienda ya no muestra la pieza oculta", (await tienda.getByText("26 piezas").count()) === 1);
+
+  await panel.getByRole("button", { name: /^Sin precio/ }).click();
+  await panel.waitForURL(/ver=sin-precio/);
+  await panel.waitForTimeout(400);
+  ok("filtro sin precio: 18", (await piezas.count()) === 18, String(await piezas.count()));
+  await panel.getByRole("button", { name: /^Todos/ }).click();
+  await panel.waitForURL((u) => !u.search);
+  await panel.getByLabel("Buscar productos").fill("lampara");
+  await panel.waitForTimeout(300);
+  ok("búsqueda sin acentos", (await piezas.count()) === 1, String(await piezas.count()));
+  await panel.getByLabel("Buscar productos").fill("");
+
+  await panel.getByRole("link", { name: "Mandarina", exact: true }).click();
+  await panel.getByRole("heading", { name: "Mandarina" }).waitFor();
+  await foto(panel, "05-editor", true);
+  await panel.locator("input[type=file]").setInputFiles(path.join(RAIZ, "public", "fotos", "choclo-articulado-1.webp"));
+  await panel.locator("img[alt='Foto 4']").waitFor({ timeout: 20000 });
+  ok("sube una foto", true);
+  await panel.getByLabel("Demora en días").fill("3");
+  await panel.getByRole("button", { name: "Mover la foto 4 hacia el principio" }).click();
+  await panel.getByRole("button", { name: "Guardar cambios" }).click();
+  await panel.getByText("Cambios guardados.").waitFor({ timeout: 8000 });
+  ok("guarda la pieza", await panel.getByText("Todo guardado.").isVisible());
+  await tienda.goto(origen + "/producto/mandarina", { waitUntil: "networkidle" });
+  ok("la tienda muestra la demora nueva", (await tienda.getByText("Demora 3 días").count()) >= 1);
+  ok("la tienda muestra la foto nueva", (await tienda.locator("button[aria-label^='Ver la foto']").count()) === 4);
+  ok(
+    "la foto subida carga",
+    await tienda.locator("button[aria-label='Ver la foto 3'] img").evaluate((img) => img.complete && img.naturalWidth > 0),
+  );
+
+  await ir(panel, "/panel/productos/editar");
+  await panel.getByRole("heading", { name: "Nueva pieza" }).waitFor();
+  await panel.getByRole("button", { name: "Crear la pieza" }).click();
+  ok("pieza sin nombre: marca el error", await panel.getByText("Escribí el nombre de la pieza.").isVisible());
+  await panel.getByLabel("Nombre", { exact: true }).fill("Llavero de prueba");
+  await panel.getByLabel("Descripción").fill("Llavero impreso en 3D para probar el panel.");
+  await panel.getByLabel(/^Precio/).fill("2500");
+  await panel.getByText("El cliente elige el color").click();
+  await panel.getByRole("button", { name: "Rojo", exact: true }).click();
+  await panel.getByRole("button", { name: "Negro", exact: true }).click();
+  await panel.getByRole("button", { name: "Crear la pieza" }).click();
+  await panel.getByRole("heading", { name: "Llavero de prueba" }).waitFor({ timeout: 10000 });
+  ok("crea la pieza", /id=/.test(panel.url()));
+  const nueva = await tienda.goto(origen + "/producto/llavero-de-prueba", { waitUntil: "networkidle" });
+  ok("la pieza nueva tiene página en la tienda", nueva.status() === 200 && (await tienda.getByText("$2.500").count()) >= 1, String(nueva.status()));
+  ok("con selector de color", (await tienda.getByText("Color del filamento").count()) === 1);
+
+  console.log("Pedido desde la tienda");
+  await tienda.goto(origen + "/producto/soporte-para-reloj?color=azul", { waitUntil: "networkidle" });
+  await tienda.getByRole("button", { name: "Sumar una unidad" }).click();
+  await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
+  await tienda.goto(origen + "/producto/lampara-de-luna", { waitUntil: "networkidle" });
+  await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
+  await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
+  await tienda.getByLabel("Tu nombre").waitFor();
+  await foto(tienda, "06-carrito", true);
+  await tienda.getByRole("button", { name: "Hacer el pedido" }).click();
+  ok("carrito: pide nombre y WhatsApp", await tienda.getByText("Escribí tu nombre").isVisible());
+  await tienda.getByLabel("Tu nombre").fill("Camila Suárez");
+  await tienda.getByLabel("Tu WhatsApp").fill("291 555 0101");
+  await tienda.getByLabel(/Ciudad y dirección/).fill("Punta Alta, Rivadavia 100");
+  await tienda.getByRole("button", { name: "Hacer el pedido" }).click();
+  await tienda.getByText(/Recibimos tu pedido #\d+/).waitFor({ timeout: 10000 });
+  const numero = Number(/#(\d+)/.exec(await tienda.getByText(/Recibimos tu pedido #\d+/).textContent())[1]);
+  ok(`pedido guardado (#${numero})`, numero >= 1001);
+  const mensaje = decodeURIComponent(
+    await tienda.getByRole("link", { name: "Enviar el pedido por WhatsApp" }).getAttribute("href"),
+  );
+  ok(
+    "mensaje de WhatsApp con número, variantes y total",
+    mensaje.includes(`#${numero}`) && mensaje.includes("color Azul") && mensaje.includes("luz cálida") && mensaje.includes("$75.970"),
+    mensaje,
+  );
+  await foto(tienda, "07-pedido-recibido");
+  await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
+  ok("el carrito quedó vacío", await tienda.getByText("Todavía no agregaste ninguna pieza.").isVisible());
+
+  console.log("Pedidos en el panel");
+  await ir(panel, "/panel");
+  await panel.getByText("Últimos pedidos").waitFor();
+  ok("inicio: 1 pedido nuevo", (await panel.getByRole("link", { name: /^1\s*Nuevos, sin confirmar/ }).count()) === 1);
+  ok("inicio: globo en el menú", (await panel.locator("aside nav a[href='/panel/pedidos']").textContent()).includes("1"));
+  await foto(panel, "08-inicio");
+  await panel.locator("aside nav a[href='/panel/pedidos']").click();
+  await panel.getByRole("heading", { name: "Pedidos" }).waitFor();
+  await panel.getByRole("link", { name: new RegExp(`#${numero}`) }).waitFor();
+  await foto(panel, "09-pedidos");
+  await panel.getByRole("link", { name: new RegExp(`#${numero}`) }).click();
+  await panel.getByRole("heading", { name: `Pedido #${numero}` }).waitFor();
+  ok(
+    "detalle: piezas y variantes",
+    (await panel.getByText("Azul · 2 × $12.990").count()) === 1 && (await panel.getByText("Luz cálida · 1 × $49.990").count()) === 1,
+  );
+  ok("detalle: dirección del cliente", (await panel.getByText("Punta Alta, Rivadavia 100").count()) === 1);
+  await panel.getByRole("button", { name: "Confirmar pedido" }).click();
+  await panel.getByText(`Pedido #${numero}: confirmado.`).waitFor({ timeout: 8000 });
+  await panel.getByLabel("Envío").fill("3500");
+  await panel.getByLabel("Envío").blur();
+  await panel.getByText("Costo de envío guardado.").waitFor({ timeout: 8000 });
+  ok("total con envío", (await panel.getByText("$79.470").count()) >= 1);
+  await panel.getByRole("button", { name: "Cobrado", exact: true }).click();
+  await panel.getByRole("status").filter({ hasText: "Marcado como cobrado." }).waitFor({ timeout: 8000 });
+  await panel.getByLabel("Medio de pago").selectOption("Transferencia");
+  await panel.getByText("Medio de pago guardado.").waitFor({ timeout: 8000 });
+  await panel.getByRole("button", { name: "Agregar", exact: true }).click();
+  await panel.getByLabel("Solo la ve el panel").fill("Quiere que lo envolvamos para regalo.");
+  await panel.getByRole("button", { name: "Guardar", exact: true }).click();
+  await panel.getByText("Nota guardada.").waitFor({ timeout: 8000 });
+  await panel.waitForTimeout(600);
+  const historial = await panel.locator("ol > li").allTextContents();
+  ok(
+    "historial con entrada, confirmación y cobro",
+    historial.length === 3 && /recibido desde la tienda/.test(historial[0]) && /nuevo a confirmado/.test(historial[1]) && /cobrado/.test(historial[2]),
+    JSON.stringify(historial),
+  );
+  const confirmar = decodeURIComponent(await panel.getByRole("link", { name: "Confirmar el pedido" }).getAttribute("href"));
+  ok(
+    "mensaje de confirmación para el cliente",
+    confirmar.startsWith("https://wa.me/5492915550101?text=") &&
+      confirmar.includes("Envío: $3.500") &&
+      confirmar.includes("Total: $79.470") &&
+      confirmar.includes("Medios de pago: Mercado Pago"),
+    confirmar,
+  );
+  await foto(panel, "10-pedido", true);
+  await panel.getByRole("button", { name: "Pasar a impresión" }).click();
+  await panel.getByText(`Pedido #${numero}: imprimiendo.`).waitFor({ timeout: 8000 });
+
+  console.log("Pedido cargado a mano");
+  await ir(panel, "/panel/pedidos/nuevo");
+  await panel.getByLabel("Agregar una pieza").selectOption({ label: "Choclo articulado · $8.990" });
+  await panel.getByLabel("Agregar otra pieza").selectOption({ label: "Set de pasta (sin precio)" });
+  await panel.getByRole("button", { name: "Guardar el pedido" }).click();
+  ok("pedido a mano: pide el nombre", await panel.getByText("Escribí el nombre del cliente.").isVisible());
+  await panel.getByLabel("Nombre", { exact: true }).fill("Martín Ríos");
+  await panel.getByRole("button", { name: "Guardar el pedido" }).click();
+  await panel.getByText("Hay piezas sin precio").waitFor();
+  ok("pedido a mano: pide el precio que falta", true);
+  await panel.getByLabel("Precio c/u").nth(1).fill("6000");
+  await panel.getByLabel("Descuento").fill("990");
+  await foto(panel, "11-pedido-a-mano", true);
+  await panel.getByRole("button", { name: "Guardar el pedido" }).click();
+  await panel.getByRole("heading", { name: /^Pedido #\d+/ }).waitFor({ timeout: 10000 });
+  ok(
+    "pedido a mano guardado con descuento",
+    (await panel.getByText("$14.000").count()) >= 1 && (await panel.getByText("Cargado a mano").count()) >= 1,
+  );
+  ok("pedido sin teléfono: no ofrece WhatsApp", await panel.getByText("Sin un teléfono válido no se puede abrir WhatsApp.").isVisible());
+
+  console.log("Clientes");
+  await panel.locator("aside nav a[href='/panel/clientes']").click();
+  await panel.getByRole("button", { name: /Camila Suárez/ }).waitFor();
+  ok("dos clientes", (await panel.getByText("2 clientes").count()) === 1);
+  await panel.getByRole("button", { name: /Camila Suárez/ }).click();
+  await panel.getByLabel("Notas sobre el cliente").fill("Compra para regalar.");
+  await panel.getByRole("button", { name: "Guardar la nota" }).click();
+  await panel.getByText("Nota guardada.").waitFor({ timeout: 8000 });
+  await foto(panel, "12-clientes");
+
+  console.log("Ajustes");
+  await panel.locator("aside nav a[href='/panel/ajustes']").click();
+  await panel.getByLabel("Frase").waitFor();
+  await panel.getByLabel("Frase").fill("Tus ideas en otra dimensión, hoy");
+  await panel.getByLabel("Dirección exacta del retiro (privada)").fill("Calle de Prueba 123");
+  await foto(panel, "13-ajustes", true);
+  await panel.getByRole("button", { name: "Guardar cambios" }).click();
+  await panel.getByText("Ajustes guardados.").waitFor({ timeout: 8000 });
+  await tienda.goto(origen + "/", { waitUntil: "networkidle" });
+  ok("la tienda muestra la frase nueva", (await tienda.locator("h1").textContent()).includes("hoy"));
+  const paginas = await Promise.all(
+    ["/", "/carrito", "/catalogo", "/personalizados"].map(async (r) => (await tienda.request.get(origen + r)).text()),
+  );
+  ok("la dirección privada no sale en la tienda", paginas.every((html) => !html.includes("Calle de Prueba")));
+  await panel.getByLabel("Nombre de la nueva categoría").fill("Llaveros");
+  await panel.getByLabel("Nombre de la nueva categoría").press("Enter");
+  await panel.getByText("Categoría “Llaveros” creada.").waitFor({ timeout: 8000 });
+  await panel.getByRole("button", { name: "Subir Llaveros" }).click();
+  await panel.waitForTimeout(500);
+  await panel.getByLabel("Nombre del nuevo color").fill("Turquesa");
+  await panel.getByLabel("Nombre del nuevo color").press("Enter");
+  await panel.getByText("Color “Turquesa” creado.").waitFor({ timeout: 8000 });
+  await panel.getByLabel("Mail de la persona").fill("socia@remlab.test");
+  await panel.getByRole("button", { name: "Dar acceso" }).click();
+  await panel.getByText("socia@remlab.test ya puede crear su acceso.").waitFor({ timeout: 8000 });
+  await panel.getByRole("button", { name: "Eliminar Lámparas" }).click();
+  await panel.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await panel.getByText("No se puede borrar porque hay productos o pedidos que lo usan.").waitFor({ timeout: 8000 });
+  ok("categorías, colores, usuarios y borrado protegido", true);
+  await tienda.goto(origen + "/catalogo", { waitUntil: "networkidle" });
+  ok("la tienda muestra la categoría nueva", (await tienda.getByRole("link", { name: "Llaveros", exact: true }).count()) === 1);
+
+  // Pedido con retiro: el aviso de "listo" lleva la dirección privada.
+  await ir(panel, "/panel/pedidos/nuevo");
+  await panel.getByLabel("Agregar una pieza").selectOption({ label: "Mandarina · $14.990" });
+  await panel.getByLabel("Nombre", { exact: true }).fill("Lucía Paz");
+  await panel.getByLabel("WhatsApp").fill("2915550202");
+  await panel.getByRole("button", { name: "Guardar el pedido" }).click();
+  await panel.getByRole("heading", { name: /^Pedido #\d+/ }).waitFor({ timeout: 10000 });
+  const listo = decodeURIComponent(await panel.getByRole("link", { name: "Avisar que está listo" }).getAttribute("href"));
+  ok("aviso de retiro con la dirección privada", listo.includes("listo para retirar") && listo.includes("Calle de Prueba 123"), listo);
+
+  for (const ruta of ["/panel", "/panel/pedidos", "/panel/productos", "/panel/clientes", "/panel/ajustes"]) {
+    await ir(panel, ruta);
+    await panel.waitForTimeout(300);
+    ok(`compu ${ruta}: sin scroll horizontal`, (await desborde(panel)) <= 0);
+  }
+  await ir(panel, "/panel");
+  await panel.getByText("Últimos pedidos").waitFor();
+  await foto(panel, "14-inicio-con-ventas", true);
+
+  console.log("Celular");
+  const celular = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const movil = await celular.newPage();
+  escuchar(movil, "celular");
+  await movil.goto(origen + "/panel", { waitUntil: "networkidle" });
+  await foto(movil, "20-cel-entrar");
+  await entrar(movil, "panel@remlab.test");
+  await movil.getByText("Últimos pedidos").waitFor({ timeout: 10000 });
+  await foto(movil, "21-cel-inicio", true);
+  ok("Inicio: sin scroll horizontal", (await desborde(movil)) <= 0);
+  for (const [href, titulo, nombre] of [
+    ["/panel/pedidos", "Pedidos", "22-cel-pedidos"],
+    ["/panel/productos", "Productos", "24-cel-productos"],
+    ["/panel/clientes", "Clientes", "26-cel-clientes"],
+    ["/panel/ajustes", "Ajustes", "27-cel-ajustes"],
+  ]) {
+    await movil.locator(`nav.fixed a[href='${href}']`).click();
+    await movil.getByRole("heading", { name: titulo, exact: true }).waitFor();
+    await movil.waitForTimeout(800);
+    await foto(movil, nombre, href === "/panel/ajustes");
+    ok(`${titulo}: sin scroll horizontal`, (await desborde(movil)) <= 0, `${await desborde(movil)}px`);
+    if (href === "/panel/pedidos") {
+      await movil.getByRole("link", { name: new RegExp(`#${numero}`) }).click();
+      await movil.getByRole("heading", { name: `Pedido #${numero}` }).waitFor();
+      await foto(movil, "23-cel-pedido", true);
+      ok("Pedido: sin scroll horizontal", (await desborde(movil)) <= 0, `${await desborde(movil)}px`);
+    }
+    if (href === "/panel/productos") {
+      await movil.getByRole("link", { name: "Mandarina", exact: true }).click();
+      await movil.getByRole("heading", { name: "Mandarina" }).waitFor();
+      await foto(movil, "25-cel-editor", true);
+      ok("Editor: sin scroll horizontal", (await desborde(movil)) <= 0, `${await desborde(movil)}px`);
+    }
+  }
+} catch (error) {
+  fallas++;
+  console.error("\nLa prueba se cortó:", error.message.split("\n").slice(0, 6).join("\n"));
+}
+
+await browser.close();
+apagar();
+console.log("\nerrores de consola:", errores.length ? errores : "ninguno");
+console.log(fallas ? `${fallas} pruebas fallaron` : "Todo bien");
+console.log(`Capturas en ${SALIDA}`);
+process.exit(fallas ? 1 : 0);

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { negocio } from "@/data/tienda";
+import type { Negocio } from "@/lib/tipos";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { Logo } from "./Logo";
 
-export function Footer() {
+export function Footer({ negocio }: { negocio: Negocio }) {
   return (
     <footer className="divisor bg-panel">
       <div className="ancho grid gap-12 py-14 md:grid-cols-[1.4fr_1fr_1.2fr_1fr] md:py-20">
@@ -40,7 +40,7 @@ export function Footer() {
           <ul className="mt-2 flex flex-col gap-1 text-[0.9375rem] text-tinta-2">
             <li>
               <a
-                href={linkWhatsApp()}
+                href={linkWhatsApp(negocio)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="enlace inline-flex min-h-11 items-center hover:text-tinta"

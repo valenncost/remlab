@@ -1,4 +1,5 @@
-export type CategoriaId = "decoracion" | "lamparas" | "fidgets" | "escritorio";
+/** Id de una categoría (ej. "lamparas"). Las categorías se editan desde el panel. */
+export type CategoriaId = string;
 
 export interface Categoria {
   id: CategoriaId;
@@ -28,7 +29,14 @@ export interface OpcionProducto {
   valores: { id: string; nombre: string; hex?: string }[];
 }
 
-export interface Producto {
+export interface Foto {
+  /** Para la galería del producto. */
+  grande: string;
+  /** Para tarjetas, carrito y tiras de miniaturas. */
+  mini: string;
+}
+
+interface ProductoBase {
   /** Va en la dirección de la página: /producto/<slug>. Sin espacios ni acentos. */
   slug: string;
   nombre: string;
@@ -52,14 +60,28 @@ export interface Producto {
   descripcion: string;
   /** Pieza estrella: aparece destacada en el inicio. */
   estrella: boolean;
+  /** Ruta al GLB dentro de /public. Sin modelo, la página muestra solo fotos. */
+  modelo?: string;
+  opcion?: OpcionProducto;
+}
+
+/** Producto tal como lo usa la tienda y el panel. */
+export interface Producto extends ProductoBase {
+  /** Id en la base de datos. Los productos de respaldo (src/data/tienda.ts) no tienen. */
+  id?: string;
+  /** Fotos en el orden en que se muestran. */
+  fotos: Foto[];
+  /** `false` = oculto en la tienda (solo lo ve el panel). */
+  visible: boolean;
+}
+
+/** Producto tal como está escrito en src/data/tienda.ts (los datos de arranque). */
+export interface ProductoSemilla extends ProductoBase {
   /**
    * Cantidad de fotos del producto. Los archivos están en /public/fotos como
    * <slug>-1.webp, <slug>-2.webp… (los arma `npm run fotos`).
    */
   fotos: number;
-  /** Ruta al GLB dentro de /public. Sin modelo, la página muestra solo fotos. */
-  modelo?: string;
-  opcion?: OpcionProducto;
 }
 
 export interface Negocio {
@@ -87,4 +109,14 @@ export interface Negocio {
     desde: number;
     entrega: string;
   };
+}
+
+/** Todo lo que la tienda necesita para mostrarse: sale de la base de datos o, si no hay, del respaldo. */
+export interface Tienda {
+  negocio: Negocio;
+  categorias: Categoria[];
+  filamentos: Record<string, Filamento>;
+  productos: Producto[];
+  /** Mientras sea `true`, la página de cada producto avisa que el modelo 3D es de referencia. */
+  modelosProvisorios: boolean;
 }

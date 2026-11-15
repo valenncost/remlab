@@ -79,3 +79,14 @@ Escala: `titular-xl` (hasta 96 px, títulos de página), `titular-l` (hasta 60 p
 ## Voz
 
 Español rioplatense, de vos. Frases cortas que dicen qué es la pieza y qué hace. Los botones nombran la acción ("Agregar al carrito", "Pedir una pieza a medida"). Los errores dicen qué falta y cómo seguir. Nada inventado: sin reseñas, cifras ni clientes que no existan.
+
+## El panel (`/panel`)
+
+El panel es una herramienta de trabajo, no una vidriera: manda la claridad. Usa los mismos colores, tipografía y radios que la tienda, pero sin fondo animado, sin la impresora y sin títulos gigantes.
+
+- **Estructura:** menú fijo a la izquierda en compu; en celular, barra de abajo con las cinco secciones (se llega con el pulgar) y una barra de arriba con el logo.
+- **Color:** el rojo sigue siendo la acción principal de cada pantalla y lo que pide atención (pedidos nuevos). Se suman dos colores que la tienda pública no usa: verde `ok` (cobrado, entregado, visible) y ámbar `aviso` (sin cobrar, imprimiendo, sin precio). Cada estado lleva además su texto: nunca se distingue solo por color.
+- **Listas en vez de tablas:** cada pedido, pieza o cliente es una fila que en celular se acomoda en dos renglones. Nada tiene scroll horizontal.
+- **Guardar:** los cambios rápidos (precio, visible, estrella, estado, cobro) se guardan al instante y avisan abajo a la derecha. Los formularios largos (pieza, datos del negocio) tienen una barra de guardado siempre a la vista, y el navegador avisa si se sale con cambios sin guardar.
+- **Borrar:** siempre pide confirmación en una ventana, dice qué se pierde y ofrece la alternativa menos drástica (ocultar una pieza, cancelar un pedido).
+- **Sin precarga:** los links del panel no precargan las otras pantallas (`prefetch={false}`): son muchas y no hace falta.

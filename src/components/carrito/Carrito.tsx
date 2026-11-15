@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Cantidad } from "@/components/producto/Cantidad";
-import { IconoBasura } from "@/components/sitio/Iconos";
-import { negocio } from "@/data/tienda";
+import { IconoBasura, IconoTilde } from "@/components/sitio/Iconos";
+import { useTienda } from "@/components/sitio/ProveedorTienda";
 import {
   cambiarCantidad,
+  lineasVigentes,
   quitar,
   total,
   unidades,
   useCarrito,
   useCarritoListo,
+  vaciar,
 } from "@/lib/carrito";
 import {
   buscarProducto,
@@ -22,21 +24,71 @@ import {
   tieneSelectorDeColor,
 } from "@/lib/catalogo";
 import { precio } from "@/lib/formato";
+import { guardaPedidos, guardarPedido } from "@/lib/pedidos";
 import { linkWhatsApp, mensajePedido, type Entrega } from "@/lib/whatsapp";
 
-const ENTREGAS: { id: Entrega; titulo: string; detalle: string }[] = [
-  { id: "envio", titulo: `Envío por ${negocio.envios.empresa}`, detalle: negocio.envios.costo },
-  { id: "retiro", titulo: negocio.retiro.publico, detalle: negocio.retiro.costo },
-];
+const campo =
+  "mt-1.5 block min-h-12 w-full appearance-none rounded-lg bg-fondo px-3.5 py-3 text-base text-tinta shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-shadow duration-200 placeholder:text-tinta-2/70 hover:shadow-[inset_0_0_0_1.5px_var(--color-tinta-2)] focus:shadow-[inset_0_0_0_1.5px_var(--color-tinta)] focus:outline-none aria-invalid:shadow-[inset_0_0_0_1.5px_var(--color-rojo-vivo)]";
+const etiqueta = "block text-[0.9375rem] font-medium";
+
+/** Lo que se muestra después de hacer el pedido. */
+interface Hecho {
+  /** Número del pedido guardado; sin número, el pedido no se pudo guardar y va solo por WhatsApp. */
+  numero?: number;
+  mensaje: string;
+  entrega: Entrega;
+}
 
 export function Carrito() {
-  const lineas = useCarrito();
+  const id = useId();
+  const tienda = useTienda();
+  const { negocio } = tienda;
+  const lineas = lineasVigentes(tienda, useCarrito());
   const listo = useCarritoListo();
   const [entrega, setEntrega] = useState<Entrega>("envio");
+  const [errores, setErrores] = useState<{ nombre?: string; telefono?: string }>({});
+  const [enviando, setEnviando] = useState(false);
+  const [hecho, setHecho] = useState<Hecho | null>(null);
+
+  const ENTREGAS: { id: Entrega; titulo: string; detalle: string }[] = [
+    { id: "envio", titulo: `Envío por ${negocio.envios.empresa}`, detalle: negocio.envios.costo },
+    { id: "retiro", titulo: negocio.retiro.publico, detalle: negocio.retiro.costo },
+  ];
 
   if (!listo) {
     // Mientras se lee el carrito guardado, deja el lugar reservado para que nada salte.
     return <div aria-busy="true" className="mt-10 h-72 animate-pulse rounded-2xl bg-panel" />;
+  }
+
+  if (hecho?.numero) {
+    return (
+      <div className="mt-10 max-w-xl" role="status">
+        <p className="flex items-center gap-3 text-xl font-semibold">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rojo text-white">
+            <IconoTilde className="size-5" />
+          </span>
+          Recibimos tu pedido #{hecho.numero}
+        </p>
+        <p className="mt-3 text-lg text-tinta-2">
+          Falta un paso: mandanos el mensaje por WhatsApp para confirmarlo y coordinar{" "}
+          {hecho.entrega === "envio" ? "el envío y el pago" : "el retiro y el pago"}. Ya está escrito
+          con el detalle.
+        </p>
+        <div className="mt-7 flex flex-col gap-3 xs:flex-row">
+          <a
+            href={linkWhatsApp(negocio, hecho.mensaje)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="boton boton-rojo"
+          >
+            Enviar el pedido por WhatsApp
+          </a>
+          <Link href="/catalogo" className="boton boton-linea">
+            Seguir mirando
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   if (!lineas.length) {
@@ -62,14 +114,51 @@ export function Carrito() {
   const clave = (l: { slug: string; color: string; opcion: string }) =>
     `${l.slug}|${l.color}|${l.opcion}`;
 
+  const alPedir = async (evento: React.FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    const datos = new FormData(evento.currentTarget);
+    const leer = (nombre: string) => String(datos.get(nombre) ?? "").trim();
+    const nombre = leer("nombre");
+    const telefono = leer("telefono");
+    const direccion = entrega === "envio" ? leer("direccion") : "";
+    const nota = leer("nota");
+
+    const faltan: typeof errores = {};
+    if (nombre.length < 2) faltan.nombre = "Escribí tu nombre para saber a nombre de quién va el pedido.";
+    if (telefono.replace(/\D/g, "").length < 6) {
+      faltan.telefono = "Escribí tu número de WhatsApp con el código de área, por ejemplo 291 471 2174.";
+    }
+    setErrores(faltan);
+    if (faltan.nombre || faltan.telefono) {
+      document.getElementById(`${id}-${faltan.nombre ? "nombre" : "telefono"}`)?.focus();
+      return;
+    }
+
+    setEnviando(true);
+    let numero: number | undefined;
+    try {
+      ({ numero } = await guardarPedido({ nombre, telefono, entrega, direccion, nota, lineas }));
+    } catch (error) {
+      // Si no se pudo guardar, el pedido igual sale por WhatsApp con todo el detalle.
+      console.error(error);
+    }
+    const mensaje = mensajePedido(tienda, lineas, { entrega, numero, nombre, direccion, nota });
+    setHecho({ numero, mensaje, entrega });
+    setEnviando(false);
+    if (numero) {
+      vaciar();
+      window.scrollTo({ top: 0 });
+    }
+  };
+
   return (
     <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-16">
       <ul className="border-t border-linea">
         {lineas.map((linea) => {
-          const producto = buscarProducto(linea.slug);
+          const producto = buscarProducto(tienda, linea.slug);
           if (!producto) return null;
-          const color = linea.color ? colorPorId(linea.color) : undefined;
-          const fijos = tieneSelectorDeColor(producto) ? [] : coloresDe(producto);
+          const color = linea.color ? colorPorId(tienda, linea.color) : undefined;
+          const fijos = tieneSelectorDeColor(producto) ? [] : coloresDe(tienda, producto);
           const luz = linea.opcion ? nombreDeOpcion(producto, linea.opcion) : undefined;
           const enlaceProducto = `/producto/${producto.slug}${linea.color ? `?color=${linea.color}` : ""}`;
           return (
@@ -160,49 +249,149 @@ export function Carrito() {
               {cantidadTotal} {cantidadTotal === 1 ? "pieza" : "piezas"}
             </dt>
             <dd aria-live="polite" className="font-semibold">
-              {precio(total(lineas))}
+              {precio(total(tienda, lineas))}
             </dd>
           </div>
         </dl>
 
-        <fieldset className="mt-6 border-t border-linea pt-5">
-          <legend className="text-[0.9375rem] font-semibold">¿Cómo la recibís?</legend>
-          <div className="mt-3 flex flex-col gap-2">
-            {ENTREGAS.map((e) => (
-              <label
-                key={e.id}
-                className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-lg px-4 py-2.5 shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-[box-shadow,transform] duration-200 ease-salida active:scale-[0.985] has-checked:shadow-[inset_0_0_0_1.5px_var(--color-tinta)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-tinta"
-              >
-                <input
-                  type="radio"
-                  name="entrega"
-                  value={e.id}
-                  checked={entrega === e.id}
-                  onChange={() => setEntrega(e.id)}
-                  className="sr-only"
-                />
-                <span className="font-semibold">{e.titulo}</span>
-                <span className="text-right text-[0.875rem] text-tinta-2">{e.detalle}</span>
-              </label>
-            ))}
-          </div>
-          {entrega === "retiro" && (
-            <p className="mt-3 text-[0.875rem] text-tinta-2">
-              Al confirmar el pedido te pasamos la dirección exacta del retiro.
-            </p>
-          )}
-        </fieldset>
+        <form onSubmit={alPedir} noValidate>
+          <fieldset className="mt-6 border-t border-linea pt-5">
+            <legend className="text-[0.9375rem] font-semibold">¿Cómo la recibís?</legend>
+            <div className="mt-3 flex flex-col gap-2">
+              {ENTREGAS.map((e) => (
+                <label
+                  key={e.id}
+                  className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-lg px-4 py-2.5 shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-[box-shadow,transform] duration-200 ease-salida active:scale-[0.985] has-checked:shadow-[inset_0_0_0_1.5px_var(--color-tinta)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-tinta"
+                >
+                  <input
+                    type="radio"
+                    name="entrega"
+                    value={e.id}
+                    checked={entrega === e.id}
+                    onChange={() => setEntrega(e.id)}
+                    className="sr-only"
+                  />
+                  <span className="font-semibold">{e.titulo}</span>
+                  <span className="text-right text-[0.875rem] text-tinta-2">{e.detalle}</span>
+                </label>
+              ))}
+            </div>
+            {entrega === "retiro" && (
+              <p className="mt-3 text-[0.875rem] text-tinta-2">
+                Al confirmar el pedido te pasamos la dirección exacta del retiro.
+              </p>
+            )}
+          </fieldset>
 
-        <a
-          href={linkWhatsApp(mensajePedido(lineas, entrega))}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="boton boton-rojo mt-7 w-full"
-        >
-          Pedir por WhatsApp
-        </a>
+          {guardaPedidos && (
+            <div className="mt-6 flex flex-col gap-4 border-t border-linea pt-5">
+              <div>
+                <label htmlFor={`${id}-nombre`} className={etiqueta}>
+                  Tu nombre
+                </label>
+                <input
+                  id={`${id}-nombre`}
+                  name="nombre"
+                  type="text"
+                  autoComplete="name"
+                  maxLength={80}
+                  aria-invalid={errores.nombre ? true : undefined}
+                  aria-describedby={errores.nombre ? `${id}-nombre-error` : undefined}
+                  onChange={() => errores.nombre && setErrores((e) => ({ ...e, nombre: undefined }))}
+                  className={campo}
+                />
+                {errores.nombre && (
+                  <p id={`${id}-nombre-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
+                    {errores.nombre}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor={`${id}-telefono`} className={etiqueta}>
+                  Tu WhatsApp
+                </label>
+                <input
+                  id={`${id}-telefono`}
+                  name="telefono"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  maxLength={40}
+                  placeholder="291 471 2174"
+                  aria-invalid={errores.telefono ? true : undefined}
+                  aria-describedby={errores.telefono ? `${id}-telefono-error` : undefined}
+                  onChange={() => errores.telefono && setErrores((e) => ({ ...e, telefono: undefined }))}
+                  className={campo}
+                />
+                {errores.telefono && (
+                  <p id={`${id}-telefono-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
+                    {errores.telefono}
+                  </p>
+                )}
+              </div>
+              {entrega === "envio" && (
+                <div>
+                  <label htmlFor={`${id}-direccion`} className={etiqueta}>
+                    Ciudad y dirección <span className="font-normal text-tinta-2">(opcional)</span>
+                  </label>
+                  <input
+                    id={`${id}-direccion`}
+                    name="direccion"
+                    type="text"
+                    autoComplete="street-address"
+                    maxLength={300}
+                    className={campo}
+                  />
+                  <p className="mt-1.5 text-[0.875rem] text-tinta-2">
+                    Sirve para pasarte el costo del envío.
+                  </p>
+                </div>
+              )}
+              <div>
+                <label htmlFor={`${id}-nota`} className={etiqueta}>
+                  Aclaraciones <span className="font-normal text-tinta-2">(opcional)</span>
+                </label>
+                <textarea id={`${id}-nota`} name="nota" rows={2} maxLength={600} className={`${campo} resize-y`} />
+              </div>
+            </div>
+          )}
+
+          {guardaPedidos ? (
+            <button type="submit" disabled={enviando} className="boton boton-rojo mt-7 w-full">
+              {enviando ? "Guardando el pedido…" : "Hacer el pedido"}
+            </button>
+          ) : (
+            <a
+              href={linkWhatsApp(negocio, mensajePedido(tienda, lineas, { entrega }))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="boton boton-rojo mt-7 w-full"
+            >
+              Pedir por WhatsApp
+            </a>
+          )}
+        </form>
+
+        {hecho && !hecho.numero && (
+          <div role="alert" className="mt-4 rounded-lg p-4 text-[0.9375rem] shadow-[inset_0_0_0_1.5px_var(--color-linea)]">
+            <p className="font-semibold">No pudimos guardar el pedido desde la web.</p>
+            <p className="mt-1 text-tinta-2">Mandalo por WhatsApp, que ya está escrito con todo el detalle.</p>
+            <a
+              href={linkWhatsApp(negocio, hecho.mensaje)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="boton boton-linea boton-chico mt-3"
+            >
+              Enviar el pedido por WhatsApp
+            </a>
+          </div>
+        )}
+
         <p className="mt-4 text-[0.875rem] text-tinta-2">
-          Se abre WhatsApp con el detalle del pedido ya escrito. Medios de pago:{" "}
+          {guardaPedidos
+            ? "Guardamos tu pedido y lo confirmamos por WhatsApp."
+            : "Se abre WhatsApp con el detalle del pedido ya escrito."}{" "}
+          Medios de pago:{" "}
           {negocio.mediosDePago
             .map((m) => (m.nota ? `${m.nombre} (${m.nota})` : m.nombre))
             .join(", ")}
