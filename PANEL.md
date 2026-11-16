@@ -23,7 +23,16 @@ Los cambios aparecen en la tienda enseguida (a lo sumo, en un minuto).
 
 Si la base de datos no responde, el carrito no se rompe: ofrece mandar el pedido por WhatsApp, como antes.
 
-El cobro por ahora se coordina por WhatsApp. **Falta conectar Mercado Pago** (etapa siguiente).
+El cobro por ahora se coordina por WhatsApp. **Falta elegir y conectar una pasarela de pagos** (etapa siguiente).
+
+### Pago de muestra
+
+Para ver cómo va a quedar pagar con tarjeta antes de elegir la pasarela, hay una pasarela de mentira: abrí `https://remlab3d.com/carrito?demo`. En el carrito aparece **¿Cómo pagás?** (tarjeta, transferencia o efectivo para retiro) y, con tarjeta, una pantalla de pago con la tarjeta dibujada, cuotas, rechazo y pago aprobado.
+
+- No cobra nada, no habla con ningún banco y el pedido pagado con tarjeta **no se guarda** en el panel.
+- Solo lo ve quien entra con `?demo`, en esa pestaña. Los demás visitantes ven el carrito de siempre. Con `?demo=0` se apaga.
+- Tarjetas de prueba: `4242 4242 4242 4242` se aprueba, `4000 0000 0000 0002` se rechaza (hay botones que las completan solas).
+- El código está en `src/lib/pago-muestra.ts` y `src/components/carrito/PagoMuestra.tsx`. Al conectar la pasarela real, esa pantalla se reemplaza por la de la pasarela.
 
 ## Dónde viven los datos
 

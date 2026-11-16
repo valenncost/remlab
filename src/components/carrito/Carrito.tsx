@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Cantidad } from "@/components/producto/Cantidad";
 import { IconoBasura, IconoTilde } from "@/components/sitio/Iconos";
@@ -24,6 +25,7 @@ import {
   tieneSelectorDeColor,
 } from "@/lib/catalogo";
 import { precio } from "@/lib/formato";
+import { guardarPedidoAPagar, usePagoDeMuestra } from "@/lib/pago-muestra";
 import { guardaPedidos, guardarPedido } from "@/lib/pedidos";
 import { linkWhatsApp, mensajePedido, type Entrega } from "@/lib/whatsapp";
 
@@ -39,25 +41,75 @@ interface Hecho {
   entrega: Entrega;
 }
 
+type FormaDePago = "tarjeta" | "transferencia" | "efectivo";
+
 export function Carrito() {
   const id = useId();
+  const router = useRouter();
   const tienda = useTienda();
   const { negocio } = tienda;
   const lineas = lineasVigentes(tienda, useCarrito());
   const listo = useCarritoListo();
+  const muestra = usePagoDeMuestra();
   const [entrega, setEntrega] = useState<Entrega>("envio");
-  const [errores, setErrores] = useState<{ nombre?: string; telefono?: string }>({});
+  const [eleccionPago, setEleccionPago] = useState<FormaDePago>("tarjeta");
+  // El efectivo es solo para retiro: si cambia a envío, vuelve a tarjeta.
+  const formaDePago =
+    eleccionPago === "efectivo" && entrega !== "retiro"
+      ? "tarjeta"
+      : eleccionPago;
+  const pagaConTarjeta = muestra && guardaPedidos && formaDePago === "tarjeta";
+  const [errores, setErrores] = useState<{
+    nombre?: string;
+    telefono?: string;
+  }>({});
   const [enviando, setEnviando] = useState(false);
   const [hecho, setHecho] = useState<Hecho | null>(null);
 
   const ENTREGAS: { id: Entrega; titulo: string; detalle: string }[] = [
-    { id: "envio", titulo: `Envío por ${negocio.envios.empresa}`, detalle: negocio.envios.costo },
-    { id: "retiro", titulo: negocio.retiro.publico, detalle: negocio.retiro.costo },
+    {
+      id: "envio",
+      titulo: `Envío por ${negocio.envios.empresa}`,
+      detalle: negocio.envios.costo,
+    },
+    {
+      id: "retiro",
+      titulo: negocio.retiro.publico,
+      detalle: negocio.retiro.costo,
+    },
   ];
+
+  const FORMAS_DE_PAGO: { id: FormaDePago; titulo: string; detalle: string }[] =
+    [
+      {
+        id: "tarjeta",
+        titulo: "Tarjeta de crédito o débito",
+        detalle: "Pagás ahora",
+      },
+      {
+        id: "transferencia",
+        titulo: "Transferencia",
+        detalle: "Te pasamos los datos",
+      },
+      ...(entrega === "retiro"
+        ? [
+            {
+              id: "efectivo" as const,
+              titulo: "Efectivo",
+              detalle: "Al retirar",
+            },
+          ]
+        : []),
+    ];
 
   if (!listo) {
     // Mientras se lee el carrito guardado, deja el lugar reservado para que nada salte.
-    return <div aria-busy="true" className="mt-10 h-72 animate-pulse rounded-2xl bg-panel" />;
+    return (
+      <div
+        aria-busy="true"
+        className="mt-10 h-72 animate-pulse rounded-2xl bg-panel"
+      />
+    );
   }
 
   if (hecho?.numero) {
@@ -70,9 +122,12 @@ export function Carrito() {
           Recibimos tu pedido #{hecho.numero}
         </p>
         <p className="mt-3 text-lg text-tinta-2">
-          Falta un paso: mandanos el mensaje por WhatsApp para confirmarlo y coordinar{" "}
-          {hecho.entrega === "envio" ? "el envío y el pago" : "el retiro y el pago"}. Ya está escrito
-          con el detalle.
+          Falta un paso: mandanos el mensaje por WhatsApp para confirmarlo y
+          coordinar{" "}
+          {hecho.entrega === "envio"
+            ? "el envío y el pago"
+            : "el retiro y el pago"}
+          . Ya está escrito con el detalle.
         </p>
         <div className="mt-7 flex flex-col gap-3 xs:flex-row">
           <a
@@ -94,9 +149,12 @@ export function Carrito() {
   if (!lineas.length) {
     return (
       <div className="mt-10 max-w-lg">
-        <p className="text-xl font-semibold">Todavía no agregaste ninguna pieza.</p>
+        <p className="text-xl font-semibold">
+          Todavía no agregaste ninguna pieza.
+        </p>
         <p className="mt-2 text-tinta-2">
-          Elegí una del catálogo, girala, probá colores y sumala desde su página.
+          Elegí una del catálogo, girala, probá colores y sumala desde su
+          página.
         </p>
         <div className="mt-7 flex flex-col gap-3 xs:flex-row">
           <Link href="/catalogo" className="boton boton-rojo">
@@ -124,25 +182,85 @@ export function Carrito() {
     const nota = leer("nota");
 
     const faltan: typeof errores = {};
-    if (nombre.length < 2) faltan.nombre = "Escribí tu nombre para saber a nombre de quién va el pedido.";
+    if (nombre.length < 2)
+      faltan.nombre =
+        "Escribí tu nombre para saber a nombre de quién va el pedido.";
     if (telefono.replace(/\D/g, "").length < 6) {
-      faltan.telefono = "Escribí tu número de WhatsApp con el código de área, por ejemplo 291 471 2174.";
+      faltan.telefono =
+        "Escribí tu número de WhatsApp con el código de área, por ejemplo 291 471 2174.";
     }
     setErrores(faltan);
     if (faltan.nombre || faltan.telefono) {
-      document.getElementById(`${id}-${faltan.nombre ? "nombre" : "telefono"}`)?.focus();
+      document
+        .getElementById(`${id}-${faltan.nombre ? "nombre" : "telefono"}`)
+        ?.focus();
+      return;
+    }
+
+    if (pagaConTarjeta) {
+      // Pago de muestra: no se guarda nada en la base; el pedido pasa a la pantalla de pago.
+      guardarPedidoAPagar({
+        nombre,
+        telefono,
+        entrega,
+        direccion,
+        nota,
+        total: total(tienda, lineas),
+        items: lineas.flatMap((linea) => {
+          const producto = buscarProducto(tienda, linea.slug);
+          if (!producto) return [];
+          const color = linea.color
+            ? colorPorId(tienda, linea.color)?.nombre
+            : undefined;
+          const luz = linea.opcion
+            ? nombreDeOpcion(producto, linea.opcion)
+            : undefined;
+          return [
+            {
+              clave: clave(linea),
+              nombre: producto.nombre,
+              variante: [
+                color,
+                luz && producto.opcion
+                  ? `${producto.opcion.nombre} ${luz.toLowerCase()}`
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              precio: producto.precio ?? 0,
+              cantidad: linea.cantidad,
+              foto: miniatura(producto, linea.color),
+            },
+          ];
+        }),
+      });
+      setEnviando(true);
+      router.push("/pagar");
       return;
     }
 
     setEnviando(true);
     let numero: number | undefined;
     try {
-      ({ numero } = await guardarPedido({ nombre, telefono, entrega, direccion, nota, lineas }));
+      ({ numero } = await guardarPedido({
+        nombre,
+        telefono,
+        entrega,
+        direccion,
+        nota,
+        lineas,
+      }));
     } catch (error) {
       // Si no se pudo guardar, el pedido igual sale por WhatsApp con todo el detalle.
       console.error(error);
     }
-    const mensaje = mensajePedido(tienda, lineas, { entrega, numero, nombre, direccion, nota });
+    const mensaje = mensajePedido(tienda, lineas, {
+      entrega,
+      numero,
+      nombre,
+      direccion,
+      nota,
+    });
     setHecho({ numero, mensaje, entrega });
     setEnviando(false);
     if (numero) {
@@ -157,9 +275,15 @@ export function Carrito() {
         {lineas.map((linea) => {
           const producto = buscarProducto(tienda, linea.slug);
           if (!producto) return null;
-          const color = linea.color ? colorPorId(tienda, linea.color) : undefined;
-          const fijos = tieneSelectorDeColor(producto) ? [] : coloresDe(tienda, producto);
-          const luz = linea.opcion ? nombreDeOpcion(producto, linea.opcion) : undefined;
+          const color = linea.color
+            ? colorPorId(tienda, linea.color)
+            : undefined;
+          const fijos = tieneSelectorDeColor(producto)
+            ? []
+            : coloresDe(tienda, producto);
+          const luz = linea.opcion
+            ? nombreDeOpcion(producto, linea.opcion)
+            : undefined;
           const enlaceProducto = `/producto/${producto.slug}${linea.color ? `?color=${linea.color}` : ""}`;
           return (
             <li
@@ -206,7 +330,9 @@ export function Carrito() {
                           style={{ backgroundColor: c.hex }}
                         />
                       ))}
-                      <span className="ml-0.5">{fijos.map((c) => c.nombre).join(", ")}</span>
+                      <span className="ml-0.5">
+                        {fijos.map((c) => c.nombre).join(", ")}
+                      </span>
                     </span>
                   )}
                   {luz && producto.opcion && (
@@ -230,7 +356,14 @@ export function Carrito() {
                 <Cantidad
                   valor={linea.cantidad}
                   etiqueta={`Cantidad de ${producto.nombre}`}
-                  alCambiar={(valor) => cambiarCantidad(linea.slug, linea.color, linea.opcion, valor)}
+                  alCambiar={(valor) =>
+                    cambiarCantidad(
+                      linea.slug,
+                      linea.color,
+                      linea.opcion,
+                      valor,
+                    )
+                  }
                 />
                 <p className="text-right text-[1.0625rem] font-semibold">
                   {precio((producto.precio ?? 0) * linea.cantidad)}
@@ -256,7 +389,9 @@ export function Carrito() {
 
         <form onSubmit={alPedir} noValidate>
           <fieldset className="mt-6 border-t border-linea pt-5">
-            <legend className="text-[0.9375rem] font-semibold">¿Cómo la recibís?</legend>
+            <legend className="text-[0.9375rem] font-semibold">
+              ¿Cómo la recibís?
+            </legend>
             <div className="mt-3 flex flex-col gap-2">
               {ENTREGAS.map((e) => (
                 <label
@@ -272,16 +407,48 @@ export function Carrito() {
                     className="sr-only"
                   />
                   <span className="font-semibold">{e.titulo}</span>
-                  <span className="text-right text-[0.875rem] text-tinta-2">{e.detalle}</span>
+                  <span className="text-right text-[0.875rem] text-tinta-2">
+                    {e.detalle}
+                  </span>
                 </label>
               ))}
             </div>
             {entrega === "retiro" && (
               <p className="mt-3 text-[0.875rem] text-tinta-2">
-                Al confirmar el pedido te pasamos la dirección exacta del retiro.
+                Al confirmar el pedido te pasamos la dirección exacta del
+                retiro.
               </p>
             )}
           </fieldset>
+
+          {muestra && guardaPedidos && (
+            <fieldset className="mt-6 border-t border-linea pt-5">
+              <legend className="text-[0.9375rem] font-semibold">
+                ¿Cómo pagás?
+              </legend>
+              <div className="mt-3 flex flex-col gap-2">
+                {FORMAS_DE_PAGO.map((f) => (
+                  <label
+                    key={f.id}
+                    className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-lg px-4 py-2.5 shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-[box-shadow,transform] duration-200 ease-salida active:scale-[0.985] has-checked:shadow-[inset_0_0_0_1.5px_var(--color-tinta)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-tinta"
+                  >
+                    <input
+                      type="radio"
+                      name="pago"
+                      value={f.id}
+                      checked={formaDePago === f.id}
+                      onChange={() => setEleccionPago(f.id)}
+                      className="sr-only"
+                    />
+                    <span className="font-semibold">{f.titulo}</span>
+                    <span className="text-right text-[0.875rem] text-tinta-2">
+                      {f.detalle}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           {guardaPedidos && (
             <div className="mt-6 flex flex-col gap-4 border-t border-linea pt-5">
@@ -296,12 +463,21 @@ export function Carrito() {
                   autoComplete="name"
                   maxLength={80}
                   aria-invalid={errores.nombre ? true : undefined}
-                  aria-describedby={errores.nombre ? `${id}-nombre-error` : undefined}
-                  onChange={() => errores.nombre && setErrores((e) => ({ ...e, nombre: undefined }))}
+                  aria-describedby={
+                    errores.nombre ? `${id}-nombre-error` : undefined
+                  }
+                  onChange={() =>
+                    errores.nombre &&
+                    setErrores((e) => ({ ...e, nombre: undefined }))
+                  }
                   className={campo}
                 />
                 {errores.nombre && (
-                  <p id={`${id}-nombre-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
+                  <p
+                    id={`${id}-nombre-error`}
+                    role="alert"
+                    className="mt-1.5 text-[0.875rem] text-rojo-vivo"
+                  >
                     {errores.nombre}
                   </p>
                 )}
@@ -319,12 +495,21 @@ export function Carrito() {
                   maxLength={40}
                   placeholder="291 471 2174"
                   aria-invalid={errores.telefono ? true : undefined}
-                  aria-describedby={errores.telefono ? `${id}-telefono-error` : undefined}
-                  onChange={() => errores.telefono && setErrores((e) => ({ ...e, telefono: undefined }))}
+                  aria-describedby={
+                    errores.telefono ? `${id}-telefono-error` : undefined
+                  }
+                  onChange={() =>
+                    errores.telefono &&
+                    setErrores((e) => ({ ...e, telefono: undefined }))
+                  }
                   className={campo}
                 />
                 {errores.telefono && (
-                  <p id={`${id}-telefono-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
+                  <p
+                    id={`${id}-telefono-error`}
+                    role="alert"
+                    className="mt-1.5 text-[0.875rem] text-rojo-vivo"
+                  >
                     {errores.telefono}
                   </p>
                 )}
@@ -332,7 +517,8 @@ export function Carrito() {
               {entrega === "envio" && (
                 <div>
                   <label htmlFor={`${id}-direccion`} className={etiqueta}>
-                    Ciudad y dirección <span className="font-normal text-tinta-2">(opcional)</span>
+                    Ciudad y dirección{" "}
+                    <span className="font-normal text-tinta-2">(opcional)</span>
                   </label>
                   <input
                     id={`${id}-direccion`}
@@ -349,20 +535,40 @@ export function Carrito() {
               )}
               <div>
                 <label htmlFor={`${id}-nota`} className={etiqueta}>
-                  Aclaraciones <span className="font-normal text-tinta-2">(opcional)</span>
+                  Aclaraciones{" "}
+                  <span className="font-normal text-tinta-2">(opcional)</span>
                 </label>
-                <textarea id={`${id}-nota`} name="nota" rows={2} maxLength={600} className={`${campo} resize-y`} />
+                <textarea
+                  id={`${id}-nota`}
+                  name="nota"
+                  rows={2}
+                  maxLength={600}
+                  className={`${campo} resize-y`}
+                />
               </div>
             </div>
           )}
 
           {guardaPedidos ? (
-            <button type="submit" disabled={enviando} className="boton boton-rojo mt-7 w-full">
-              {enviando ? "Guardando el pedido…" : "Hacer el pedido"}
+            <button
+              type="submit"
+              disabled={enviando}
+              className="boton boton-rojo mt-7 w-full"
+            >
+              {pagaConTarjeta
+                ? enviando
+                  ? "Abriendo el pago…"
+                  : `Ir a pagar ${precio(total(tienda, lineas))}`
+                : enviando
+                  ? "Guardando el pedido…"
+                  : "Hacer el pedido"}
             </button>
           ) : (
             <a
-              href={linkWhatsApp(negocio, mensajePedido(tienda, lineas, { entrega }))}
+              href={linkWhatsApp(
+                negocio,
+                mensajePedido(tienda, lineas, { entrega }),
+              )}
               target="_blank"
               rel="noopener noreferrer"
               className="boton boton-rojo mt-7 w-full"
@@ -373,9 +579,16 @@ export function Carrito() {
         </form>
 
         {hecho && !hecho.numero && (
-          <div role="alert" className="mt-4 rounded-lg p-4 text-[0.9375rem] shadow-[inset_0_0_0_1.5px_var(--color-linea)]">
-            <p className="font-semibold">No pudimos guardar el pedido desde la web.</p>
-            <p className="mt-1 text-tinta-2">Mandalo por WhatsApp, que ya está escrito con todo el detalle.</p>
+          <div
+            role="alert"
+            className="mt-4 rounded-lg p-4 text-[0.9375rem] shadow-[inset_0_0_0_1.5px_var(--color-linea)]"
+          >
+            <p className="font-semibold">
+              No pudimos guardar el pedido desde la web.
+            </p>
+            <p className="mt-1 text-tinta-2">
+              Mandalo por WhatsApp, que ya está escrito con todo el detalle.
+            </p>
             <a
               href={linkWhatsApp(negocio, hecho.mensaje)}
               target="_blank"
@@ -388,14 +601,24 @@ export function Carrito() {
         )}
 
         <p className="mt-4 text-[0.875rem] text-tinta-2">
-          {guardaPedidos
-            ? "Guardamos tu pedido y lo confirmamos por WhatsApp."
-            : "Se abre WhatsApp con el detalle del pedido ya escrito."}{" "}
-          Medios de pago:{" "}
-          {negocio.mediosDePago
-            .map((m) => (m.nota ? `${m.nombre} (${m.nota})` : m.nombre))
-            .join(", ")}
-          .
+          {muestra && guardaPedidos ? (
+            pagaConTarjeta ? (
+              "En el paso siguiente cargás la tarjeta."
+            ) : (
+              "Guardamos tu pedido y te pasamos los datos para pagar por WhatsApp."
+            )
+          ) : (
+            <>
+              {guardaPedidos
+                ? "Guardamos tu pedido y lo confirmamos por WhatsApp."
+                : "Se abre WhatsApp con el detalle del pedido ya escrito."}{" "}
+              Medios de pago:{" "}
+              {negocio.mediosDePago
+                .map((m) => (m.nota ? `${m.nombre} (${m.nota})` : m.nombre))
+                .join(", ")}
+              .
+            </>
+          )}
         </p>
       </aside>
     </div>

@@ -54,6 +54,27 @@ export const IconoTilde = ({ className }: Props) => (
   </svg>
 );
 
+export const IconoCandado = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <rect x="5" y="10.5" width="14" height="10" rx="2" />
+    <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+  </svg>
+);
+
+export const IconoTarjeta = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="5.5" width="18" height="13" rx="2" />
+    <path d="M3 10h18M7 14.5h4" />
+  </svg>
+);
+
+export const IconoAlerta = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v5.5M12 16.5v.01" />
+  </svg>
+);
+
 export const IconoAR = ({ className }: Props) => (
   <svg {...base} className={className}>
     <path d="m12 3 7.5 4.25v9.5L12 21l-7.5-4.25v-9.5L12 3Z" />
