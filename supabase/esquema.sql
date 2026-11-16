@@ -377,6 +377,11 @@ alter table public.pedidos enable row level security;
 alter table public.pedido_items enable row level security;
 alter table public.pedido_eventos enable row level security;
 
+-- Supabase les da por defecto todos los permisos a anon y authenticated sobre las tablas nuevas.
+-- Se quitan y se dan solo los que hacen falta; encima de eso siguen las reglas por fila.
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+
 grant select on public.ajustes, public.categorias, public.filamentos, public.productos to anon;
 grant select, insert, update, delete on
   public.panel_usuarios, public.ajustes, public.ajustes_privados, public.categorias,

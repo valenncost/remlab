@@ -17,8 +17,8 @@
  * sin tocar este archivo (se leen al compilar).
  */
 export const conexion = {
-  url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  clave: process.env.NEXT_PUBLIC_SUPABASE_KEY || "",
+  url: process.env.NEXT_PUBLIC_SUPABASE_URL || "https://hzqerpxlahbztwyxvppi.supabase.co",
+  clave: process.env.NEXT_PUBLIC_SUPABASE_KEY || "sb_publishable_Ki0Fqq0Ye8GPNtw0kAG7nA_VHkUYhdl",
 };
 
 export const hayConexion = Boolean(conexion.url && conexion.clave);

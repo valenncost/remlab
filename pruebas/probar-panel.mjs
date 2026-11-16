@@ -7,7 +7,7 @@
 // Deja capturas de cada pantalla en pruebas/.tmp/capturas/.
 // Ojo: compila con la conexión del simulador. Antes de publicar, volvé a correr `npm run build`.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,6 +55,20 @@ if (!process.argv.includes("rapido")) {
     console.error(compilacion.stdout.slice(-3000), compilacion.stderr.slice(-3000));
     process.exit(1);
   }
+}
+// Seguro: si la compilación que está en .next apunta a la base real, no se prueba nada.
+const compilado = path.join(RAIZ, ".next", "static");
+const apuntaAlSimulador =
+  existsSync(compilado) &&
+  readdirSync(compilado, { recursive: true, withFileTypes: true }).some(
+    (f) =>
+      f.isFile() &&
+      f.name.endsWith(".js") &&
+      readFileSync(path.join(f.parentPath, f.name), "utf8").includes(`localhost:${PUERTO_BASE}`),
+  );
+if (!apuntaAlSimulador) {
+  console.error("La compilación de .next no apunta al simulador. Corré `npm run prueba:panel` sin \"rapido\".");
+  process.exit(1);
 }
 await levantar([next, "start", "-p", String(PUERTO_TIENDA)], "Ready in");
 

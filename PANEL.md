@@ -33,6 +33,8 @@ En una base de datos de **Supabase** (Postgres). Ahí están los productos, los 
 - `src/data/conexion.ts`: la dirección del proyecto y su clave pública. Es lo único que hay que cambiar para apuntar a otra cuenta.
 - `src/data/tienda.ts`: los datos de arranque. Sirven para cargar la base la primera vez y como **respaldo**: si la base no está conectada, la tienda muestra esos datos.
 
+**Hoy** la tienda está conectada al proyecto de Supabase **Remlab 3D** (`hzqerpxlahbztwyxvppi`, región São Paulo), creado el 15/11/2026 en la cuenta de Valentino. Falta pasarlo a una cuenta de REMLAB (ver "Pasar el proyecto a otra cuenta"). La contraseña de la base está anotada en `supabase/.env.secreto`, un archivo que no se sube a GitHub ni entra en el ZIP; la tienda y el panel no la usan.
+
 La **dirección exacta de retiro** se guarda en una tabla que solo ve el panel. No sale a la tienda pública: solo aparece en el mensaje de "pedido listo para retirar" que se manda desde el panel. Se carga en Ajustes → Envíos y retiro.
 
 ## Conectar el panel a una cuenta de Supabase
@@ -59,9 +61,18 @@ Sirve tanto para la primera vez como para mudar todo a la cuenta del cliente.
 
 Con la configuración de fábrica, Supabase solo manda mails (confirmación de cuenta, recuperar contraseña) a las direcciones que son **miembros de la organización** dueña del proyecto, y pocos por hora. Para el dueño de la cuenta alcanza. Para sumar a otra persona hay dos caminos: invitarla a la organización de Supabase, o configurar un servidor de correo propio en **Authentication → Emails → SMTP Settings**.
 
+### Pasar el proyecto a otra cuenta
+
+Es lo más simple para dárselo al cliente: se muda el proyecto entero (datos, fotos, usuarios) y la dirección y la clave no cambian, así que no hay que tocar el código ni redeployar.
+
+1. El cliente crea su cuenta en Supabase e invita a quien tiene hoy el proyecto a su organización (**Team → Invite**).
+2. En el proyecto: **Project Settings → General → Transfer project** → elegir la organización del cliente.
+
+Guía de Supabase: <https://supabase.com/docs/guides/platform/project-transfer>.
+
 ### Mudar los datos de un proyecto a otro
 
-Si el proyecto viejo solo tiene datos de prueba, no hay nada que mudar: se conecta el nuevo y se carga el catálogo desde el panel. Si ya tiene pedidos y cambios reales, hay que exportar las tablas del viejo e importarlas en el nuevo (Supabase → Database → Backups, o `pg_dump`) y copiar la carpeta `fotos` de Storage.
+Solo hace falta si se quiere un proyecto nuevo en vez de transferir el que está. Si el proyecto viejo solo tiene datos de prueba, no hay nada que mudar: se conecta el nuevo y se carga el catálogo desde el panel. Si ya tiene pedidos y cambios reales, hay que exportar las tablas del viejo e importarlas en el nuevo (Supabase → Database → Backups, o `pg_dump`) y copiar la carpeta `fotos` de Storage.
 
 ## Seguridad
 
