@@ -7,6 +7,7 @@ import type { FilaCategoria, FilaFilamento } from "@/lib/panel/catalogo";
 import { aSlug, leerPesos } from "@/lib/panel/formato";
 import { completarNegocio } from "@/lib/tienda-base";
 import type { Negocio } from "@/lib/tipos";
+import { AppYAvisos } from "./App";
 import { IconoAbajo, IconoArriba } from "./Iconos";
 import { useSesion, useUsuario } from "./Sesion";
 import {
@@ -63,6 +64,7 @@ const SECCIONES = [
   ["categorias", "Categorías"],
   ["colores", "Colores"],
   ["usuarios", "Usuarios"],
+  ["app", "App y avisos"],
 ] as const;
 
 export function Ajustes() {
@@ -97,6 +99,9 @@ export function Ajustes() {
             <Categorias iniciales={datos.categorias} />
             <Colores iniciales={datos.filamentos} />
             <Usuarios iniciales={datos.usuarios} />
+            <div id="app" className="scroll-mt-20">
+              <AppYAvisos />
+            </div>
             <Cuenta />
           </div>
         )}

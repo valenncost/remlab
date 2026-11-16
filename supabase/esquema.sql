@@ -455,6 +455,79 @@ create policy "panel borra fotos" on storage.objects
   using (bucket_id = 'fotos' and (select privado.es_admin()));
 
 -- ---------------------------------------------------------------------
+-- Avisos de pedidos nuevos (el panel instalado como app)
+--
+-- Cada celular o compu que activa los avisos queda en panel_avisos. Cuando entra
+-- un pedido desde la tienda, la base llama a la función "avisos" de Supabase
+-- (supabase/functions/avisos), que manda la notificación. Las claves de los
+-- avisos las crea esa función la primera vez y quedan en panel_avisos_config,
+-- que solo lee el servidor.
+-- ---------------------------------------------------------------------
+create extension if not exists pg_net with schema extensions;
+
+create table public.panel_avisos (
+  endpoint text primary key,
+  p256dh text not null,
+  auth text not null,
+  email text not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  dispositivo text not null default '',
+  creado timestamptz not null default now()
+);
+
+create table public.panel_avisos_config (
+  id integer primary key default 1 check (id = 1),
+  -- La dirección de la función en ESTE proyecto: https://<ref-del-proyecto>.supabase.co/functions/v1/avisos
+  url_funcion text not null,
+  secreto text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+  vapid_publica text,
+  vapid_privada text
+);
+
+insert into public.panel_avisos_config (url_funcion)
+values ('https://hzqerpxlahbztwyxvppi.supabase.co/functions/v1/avisos');
+
+alter table public.panel_avisos enable row level security;
+alter table public.panel_avisos_config enable row level security;
+revoke all on public.panel_avisos, public.panel_avisos_config from anon, authenticated;
+grant select, insert, update, delete on public.panel_avisos to authenticated;
+
+create policy "solo panel" on public.panel_avisos
+  for all to authenticated
+  using ((select privado.es_admin())) with check ((select privado.es_admin()));
+
+create or replace function privado.avisar_pedido_nuevo()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_config public.panel_avisos_config;
+begin
+  select * into v_config from public.panel_avisos_config where id = 1;
+  if v_config.url_funcion is null or not exists (select 1 from public.panel_avisos) then
+    return new;
+  end if;
+  perform net.http_post(
+    url := v_config.url_funcion,
+    body := jsonb_build_object('accion', 'pedido', 'pedido_id', new.id),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-secreto', v_config.secreto),
+    timeout_milliseconds := 8000
+  );
+  return new;
+exception when others then
+  -- Si el aviso falla, el pedido entra igual.
+  return new;
+end;
+$$;
+
+revoke all on function privado.avisar_pedido_nuevo() from public;
+
+create trigger pedidos_avisar after insert on public.pedidos
+  for each row when (new.origen = 'web')
+  execute function privado.avisar_pedido_nuevo();
+
+-- ---------------------------------------------------------------------
 -- Después de correr esto: cargar los mails que entran al panel.
 --   insert into public.panel_usuarios (email, nombre) values ('mail@ejemplo.com', 'Nombre');
 -- ---------------------------------------------------------------------

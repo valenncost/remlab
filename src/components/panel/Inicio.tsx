@@ -9,6 +9,7 @@ import { base, sacar } from "@/lib/panel/base";
 import { claveDeDia, cuando, diaCorto } from "@/lib/panel/formato";
 import { COLUMNAS_PEDIDO, esVenta, type Pedido } from "@/lib/panel/tipos";
 import { tiendaDeRespaldo } from "@/lib/tienda-base";
+import { InvitacionAvisos } from "./App";
 import { InsigniaEstado } from "./pedidos-ui";
 import { useUsuario } from "./Sesion";
 import { Cargando, ErrorDeCarga, Filtro, Tarjeta, TituloPagina, useConsulta, useInterfaz, Vacio } from "./ui";
@@ -103,6 +104,8 @@ export function Inicio() {
           Cargar un pedido
         </Link>
       </TituloPagina>
+
+      <InvitacionAvisos />
 
       <div className="mt-7 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
         <Tarjeta titulo="Para atender">

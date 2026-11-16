@@ -4,7 +4,7 @@
 //
 // Uso: node pruebas/simulador.mjs [puerto]
 // Crea dos usuarios de prueba y guarda sus contraseñas en pruebas/.tmp/credenciales.json.
-import { randomBytes, randomUUID } from "node:crypto";
+import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { PGlite } from "@electric-sql/pglite";
@@ -29,8 +29,13 @@ await db.exec(`
   alter table storage.objects enable row level security;
   grant usage on schema public, storage to anon, authenticated;
   grant all on storage.objects to authenticated;
+  -- pg_net no existe en PGlite: se anotan los llamados para ver que el aviso de pedido salga.
+  create schema net;
+  create table net.llamados (id serial primary key, url text, body jsonb, headers jsonb, creado timestamptz default now());
+  create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int)
+    returns bigint language sql as $$ insert into net.llamados (url, body, headers) values (url, body, headers) returning id $$;
 `);
-await db.exec(esquema);
+await db.exec(esquema.replace(/^create extension .*$/gm, ""));
 
 // Usuarios de prueba. Las contraseñas se generan acá y quedan en un archivo local sin subir.
 const usuarios = new Map();
@@ -52,7 +57,7 @@ writeFileSync(
 
 const fotos = new Map(); // ruta → { tipo, datos }
 const sesiones = new Map(); // llave → usuario
-const CLAVES = { ajustes: "id", ajustes_privados: "id", categorias: "id", filamentos: "id", panel_usuarios: "email", productos: "id", clientes: "id", pedidos: "id", pedido_items: "id" };
+const CLAVES = { ajustes: "id", ajustes_privados: "id", categorias: "id", filamentos: "id", panel_usuarios: "email", productos: "id", clientes: "id", pedidos: "id", pedido_items: "id", panel_avisos: "endpoint" };
 const nombreSeguro = (texto) => {
   if (!/^[a-z_][a-z0-9_]*$/.test(texto)) throw Object.assign(new Error(`nombre inválido: ${texto}`), { estado: 400 });
   return `"${texto}"`;
@@ -234,6 +239,25 @@ async function archivos(pedido, respuesta, usuario, url) {
   responder(respuesta, 404, { message: "no existe" });
 }
 
+// La función "avisos" de Supabase: da una clave pública de verdad (para que el navegador
+// pueda suscribirse) y, en la prueba, cuenta a cuántos aparatos le "llegaría" el aviso.
+const clavePush = (() => {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  return ecdh.getPublicKey("base64url");
+})();
+async function funcionAvisos(pedido, respuesta, usuario) {
+  const { accion } = JSON.parse((await leer(pedido)).toString("utf8") || "{}");
+  if (accion === "clave") return responder(respuesta, 200, { clave: clavePush });
+  if (accion === "prueba") {
+    if (!usuario) return responder(respuesta, 401, { error: "No autorizado" });
+    const { rows } = await db.query("select count(*)::int as n from public.panel_avisos where email = $1", [usuario.email]);
+    return responder(respuesta, 200, { enviados: rows[0].n, total: rows[0].n });
+  }
+  responder(respuesta, 400, { error: "Acción desconocida" });
+}
+
+
 function leer(pedido) {
   return new Promise((listo, falla) => {
     const partes = [];
@@ -266,6 +290,10 @@ http
       if (url.pathname.startsWith("/rest/v1/")) await datos(pedido, respuesta, usuario, url);
       else if (url.pathname.startsWith("/auth/v1/")) await sesion(pedido, respuesta, usuario, url);
       else if (url.pathname.startsWith("/storage/v1/object/")) await archivos(pedido, respuesta, usuario, url);
+      else if (url.pathname === "/functions/v1/avisos") await funcionAvisos(pedido, respuesta, usuario);
+      // Solo para las pruebas: los avisos de pedido que la base le pidió mandar a la función.
+      else if (url.pathname === "/prueba/avisos")
+        responder(respuesta, 200, (await db.query("select body from net.llamados order by id")).rows.map((r) => r.body));
       else responder(respuesta, 404, { message: "no existe" });
     } catch (error) {
       const estado = error.estado ?? ESTADOS_PG[error.code] ?? (/row-level security/.test(error.message) ? 403 : 500);

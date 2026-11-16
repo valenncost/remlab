@@ -226,6 +226,53 @@ try {
   ok("la pieza nueva tiene página en la tienda", nueva.status() === 200 && (await tienda.getByText("$2.500").count()) >= 1, String(nueva.status()));
   ok("con selector de color", (await tienda.getByText("Color del filamento").count()) === 1);
 
+  console.log("App y avisos");
+  const manifiesto = await (await tienda.request.get(origen + "/panel.webmanifest")).json();
+  ok("manifiesto de la app", manifiesto.start_url === "/panel" && manifiesto.display === "standalone" && manifiesto.icons.length === 3);
+  await escritorio.grantPermissions(["notifications"], { origin: origen });
+  // Chrome automatizado no tiene servicio de avisos (es como incógnito): se simula la suscripción.
+  // El envío de verdad se probó contra Supabase con la función "avisos".
+  await escritorio.addInitScript(() => {
+    const crear = (endpoint) => ({
+      endpoint,
+      toJSON: () => ({ endpoint, keys: { p256dh: "BPrueba", auth: "prueba" } }),
+      unsubscribe: async () => (localStorage.removeItem("prueba-push"), true),
+    });
+    PushManager.prototype.subscribe = async () => {
+      const endpoint = "https://push.prueba/" + Math.random().toString(36).slice(2);
+      localStorage.setItem("prueba-push", endpoint);
+      return crear(endpoint);
+    };
+    PushManager.prototype.getSubscription = async () => {
+      const endpoint = localStorage.getItem("prueba-push");
+      return endpoint ? crear(endpoint) : null;
+    };
+  });
+  await ir(panel, "/panel");
+  await panel.getByText("Últimos pedidos").waitFor();
+  ok("service worker registrado", await panel.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/panel"))));
+  ok("link al manifiesto", (await panel.locator("link[rel=manifest]").getAttribute("href")) === "/panel.webmanifest");
+  await panel.getByRole("heading", { name: "Enterate al toque de cada pedido" }).waitFor({ timeout: 8000 });
+  await foto(panel, "07b-invitacion-avisos");
+  await panel.locator("aside").getByRole("button", { name: "Instalar app" }).click();
+  await panel.getByRole("heading", { name: "Instalá el panel como app" }).waitFor();
+  await foto(panel, "07c-instalar");
+  await panel.getByRole("button", { name: "Entendido" }).click();
+  await panel.getByRole("button", { name: "Activar avisos" }).click();
+  const activados = await panel
+    .getByText("Avisos activados en este aparato.")
+    .waitFor({ timeout: 15000 })
+    .then(() => true, () => false);
+  ok("avisos activados", activados, await panel.locator("[role=alert]").allTextContents().then(String));
+  ok("la invitación se va", (await panel.getByRole("heading", { name: "Enterate al toque de cada pedido" }).count()) === 0);
+  await panel.locator("aside nav a[href='/panel/ajustes']").click();
+  await panel.getByRole("heading", { name: "App y avisos" }).waitFor();
+  ok("ajustes: avisos prendidos", (await panel.getByRole("switch", { name: "Avisos de pedidos nuevos en este aparato" }).getAttribute("aria-checked")) === "true");
+  await panel.getByRole("button", { name: "Mandar un aviso de prueba" }).click();
+  await panel.getByText("Aviso de prueba enviado. Llega en unos segundos.").waitFor({ timeout: 8000 });
+  await panel.locator("#app").scrollIntoViewIfNeeded();
+  await foto(panel, "07d-app-y-avisos");
+
   console.log("Pedido desde la tienda");
   await tienda.goto(origen + "/producto/soporte-para-reloj?color=azul", { waitUntil: "networkidle" });
   await tienda.getByRole("button", { name: "Sumar una unidad" }).click();
@@ -253,6 +300,8 @@ try {
     mensaje,
   );
   await foto(tienda, "07-pedido-recibido");
+  const llamados = await (await tienda.request.get(`http://localhost:${PUERTO_BASE}/prueba/avisos`)).json();
+  ok("la base pidió avisar del pedido", llamados.length === 1 && llamados[0].accion === "pedido" && Boolean(llamados[0].pedido_id), JSON.stringify(llamados));
   await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
   ok("el carrito quedó vacío", await tienda.getByText("Todavía no agregaste ninguna pieza.").isVisible());
 
@@ -263,10 +312,10 @@ try {
   ok("inicio: globo en el menú", (await panel.locator("aside nav a[href='/panel/pedidos']").textContent()).includes("1"));
   await foto(panel, "08-inicio");
   await panel.locator("aside nav a[href='/panel/pedidos']").click();
-  await panel.getByRole("heading", { name: "Pedidos" }).waitFor();
-  await panel.getByRole("link", { name: new RegExp(`#${numero}`) }).waitFor();
+  await panel.getByRole("heading", { name: "Pedidos", exact: true }).waitFor();
+  await panel.getByRole("link", { name: new RegExp(`#${numero}`) }).filter({ visible: true }).waitFor();
   await foto(panel, "09-pedidos");
-  await panel.getByRole("link", { name: new RegExp(`#${numero}`) }).click();
+  await panel.getByRole("link", { name: new RegExp(`#${numero}`) }).filter({ visible: true }).click();
   await panel.getByRole("heading", { name: `Pedido #${numero}` }).waitFor();
   ok(
     "detalle: piezas y variantes",
@@ -403,6 +452,7 @@ try {
   await entrar(movil, "panel@remlab.test");
   await movil.getByText("Últimos pedidos").waitFor({ timeout: 10000 });
   await foto(movil, "21-cel-inicio", true);
+  ok("celular: botón Instalar arriba", await movil.locator("header").getByRole("button", { name: "Instalar" }).isVisible());
   ok("Inicio: sin scroll horizontal", (await desborde(movil)) <= 0);
   for (const [href, titulo, nombre] of [
     ["/panel/pedidos", "Pedidos", "22-cel-pedidos"],
@@ -416,7 +466,7 @@ try {
     await foto(movil, nombre, href === "/panel/ajustes");
     ok(`${titulo}: sin scroll horizontal`, (await desborde(movil)) <= 0, `${await desborde(movil)}px`);
     if (href === "/panel/pedidos") {
-      await movil.getByRole("link", { name: new RegExp(`#${numero}`) }).click();
+      await movil.getByRole("link", { name: new RegExp(`#${numero}`) }).filter({ visible: true }).click();
       await movil.getByRole("heading", { name: `Pedido #${numero}` }).waitFor();
       await foto(movil, "23-cel-pedido", true);
       ok("Pedido: sin scroll horizontal", (await desborde(movil)) <= 0, `${await desborde(movil)}px`);

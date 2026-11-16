@@ -34,6 +34,21 @@ Para ver cómo va a quedar pagar con tarjeta antes de elegir la pasarela, hay un
 - Tarjetas de prueba: `4242 4242 4242 4242` se aprueba, `4000 0000 0000 0002` se rechaza (hay botones que las completan solas).
 - El código está en `src/lib/pago-muestra.ts` y `src/components/carrito/PagoMuestra.tsx`. Al conectar la pasarela real, esa pantalla se reemplaza por la de la pasarela.
 
+## El panel como app y los avisos de pedidos
+
+El panel se instala desde el navegador, sin tienda de apps. Queda con su ícono en el celular o la compu y se abre en su propia ventana.
+
+- **Instalar:** botón **Instalar app** (en el menú en la compu, arriba en el celular y en Ajustes → App y avisos). En Chrome, Edge y Android se instala con un toque. En iPhone se hace desde Safari: Compartir → **Agregar a inicio** (el botón lo explica).
+- **Avisos:** en Inicio aparece **Activar avisos**, y también está en Ajustes → App y avisos, con un botón para mandar un aviso de prueba. Desde ahí, cada pedido que entra por la tienda llega como notificación, aunque el panel esté cerrado. Tocarla abre el pedido. Se activan en cada aparato por separado. En iPhone funcionan solo con el panel instalado (iOS 16.4 o más nuevo). Los pedidos cargados a mano no avisan.
+
+Cómo funciona:
+
+- `public/panel.webmanifest` y `public/app-panel/` son el nombre, los colores y los íconos de la app. `public/panel-sw.js` es el service worker: muestra el aviso y abre el pedido al tocarlo.
+- `src/lib/panel/app.ts` instala la app y suscribe el aparato a los avisos. Cada aparato queda en la tabla `panel_avisos`.
+- Cuando entra un pedido de la tienda, la base (`privado.avisar_pedido_nuevo`, con `pg_net`) llama a la función **avisos** de Supabase (`supabase/functions/avisos/index.ts`), que manda la notificación.
+- Las claves de los avisos las crea esa función la primera vez y quedan en `panel_avisos_config`, que solo lee el servidor. No hay nada que cargar a mano ni variables de entorno.
+- En un proyecto nuevo de Supabase: correr el esquema y cambiar `url_funcion` en `panel_avisos_config` por la dirección del proyecto nuevo. Después, subir la función con `supabase functions deploy avisos --no-verify-jwt`. Al transferir el proyecto no cambia nada.
+
 ## Dónde viven los datos
 
 En una base de datos de **Supabase** (Postgres). Ahí están los productos, los pedidos, los clientes, los ajustes y las fotos que se suban desde el panel.

@@ -129,7 +129,29 @@ export const IconoCopiar = ({ className }: Props) => (
   </svg>
 );
 
-export const IconoAlerta = ({ className }: Props) => (
+export const IconoCampana = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2Z" />
+    <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+  </svg>
+);
+
+export const IconoInstalar = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <rect x="6.5" y="2.75" width="11" height="18.5" rx="2.25" />
+    <path d="M12 7.5v6.5M9.25 11.5 12 14.25l2.75-2.75" />
+  </svg>
+);
+
+/** El botón "Compartir" de Safari, para explicar cómo instalar en iPhone. */
+export const IconoCompartir = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M12 3.5v11M8.5 7 12 3.5 15.5 7" />
+    <path d="M8 10.5H6.5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-8.5a1 1 0 0 0-1-1H16" />
+  </svg>
+);
+
+export const IconoAlerta =({ className }: Props) => (
   <svg {...base} className={className}>
     <path d="M12 4.5 20.5 19h-17L12 4.5Z" />
     <path d="M12 10v4M12 16.6v.1" />

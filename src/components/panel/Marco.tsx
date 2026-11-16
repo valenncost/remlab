@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/sitio/Logo";
+import { registrarServiceWorker } from "@/lib/panel/app";
 import { base } from "@/lib/panel/base";
+import { BotonInstalar } from "./App";
 import { Acceso, ErrorDeSesion, NuevaClave, SinConexion, SinPermiso } from "./Acceso";
 import {
   IconoAjustes,
@@ -70,6 +72,11 @@ function Estructura({ email, children }: { email: string; children: React.ReactN
   const { salir } = useSesion();
   const nuevos = usePedidosNuevos(ruta);
 
+  // El service worker hace falta para instalar el panel como app y para los avisos.
+  useEffect(() => {
+    registrarServiceWorker();
+  }, []);
+
   return (
     <div className="min-h-svh flex-1 lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       {/* Menú de compu */}
@@ -97,6 +104,7 @@ function Estructura({ email, children }: { email: string; children: React.ReactN
           })}
         </nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-linea pt-4">
+          <BotonInstalar variante="menu" />
           <a
             href="/"
             target="_blank"
@@ -126,14 +134,18 @@ function Estructura({ email, children }: { email: string; children: React.ReactN
           <Link prefetch={false} href="/panel" aria-label="REMLAB, inicio del panel" className="rounded-md">
             <Logo className="h-6" />
           </Link>
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-tinta-2"
-          >
-            Ver la tienda <IconoExterno className="size-4.5" />
-          </a>
+          <div className="flex items-center gap-4 whitespace-nowrap">
+            <BotonInstalar variante="barra" texto="Instalar" />
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Ver la tienda"
+              className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-tinta-2"
+            >
+              Tienda <IconoExterno className="size-4.5" />
+            </a>
+          </div>
         </header>
 
         <main
