@@ -162,6 +162,7 @@ create table public.pedidos (
   -- Código para la página pública del pedido (/pedido?c=...).
   seguimiento uuid not null default gen_random_uuid() unique,
   email text not null default '',
+  dni text not null default '',
   -- Pago con tarjeta: último estado que informó la pasarela y su número de operación.
   pasarela_estado text not null default '',
   pasarela_operacion text not null default '',
@@ -265,6 +266,7 @@ declare
   v_direccion text := left(btrim(coalesce(datos ->> 'direccion', '')), 300);
   v_nota text := left(btrim(coalesce(datos ->> 'nota', '')), 600);
   v_email text := left(lower(btrim(coalesce(datos ->> 'email', ''))), 120);
+  v_dni text := left(regexp_replace(coalesce(datos ->> 'dni', ''), '\D', '', 'g'), 11);
   -- Desde la tienda solo se aceptan los medios que ofrece el carrito.
   v_medio text := case when coalesce(datos ->> 'medio_pago', '') in ('Tarjeta', 'Transferencia', 'Efectivo')
                        then datos ->> 'medio_pago' else '' end;
@@ -321,9 +323,9 @@ begin
   end if;
 
   insert into public.pedidos (origen, entrega, cliente_id, nombre, telefono, direccion,
-                              nota_cliente, costo_envio, descuento, email, medio_pago)
+                              nota_cliente, costo_envio, descuento, email, dni, medio_pago)
   values (case when v_admin then 'manual' else 'web' end, v_entrega, v_cliente, v_nombre,
-          left(v_telefono, 40), v_direccion, v_nota, v_envio, v_descuento, v_email, v_medio)
+          left(v_telefono, 40), v_direccion, v_nota, v_envio, v_descuento, v_email, v_dni, v_medio)
   returning id, numero, seguimiento into v_pedido, v_numero, v_seguimiento;
 
   for v_item in select * from jsonb_array_elements(v_items) loop

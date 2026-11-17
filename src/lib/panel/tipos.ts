@@ -27,6 +27,7 @@ export interface Pedido {
   /** Código de la página pública del pedido (/pedido?c=...). */
   seguimiento: string;
   email: string;
+  dni: string;
   /** Pago con tarjeta: último estado que informó la pasarela y su número de operación. */
   pasarela_estado: string;
   pasarela_operacion: string;
@@ -67,7 +68,7 @@ export interface Cliente {
 }
 
 export const COLUMNAS_PEDIDO =
-  "id,numero,creado,actualizado,origen,estado,pago,medio_pago,entrega,cliente_id,nombre,telefono,direccion,nota_cliente,nota_interna,subtotal,costo_envio,descuento,total,seguimiento,email,pasarela_estado,pasarela_operacion,envio_empresa,envio_codigo,envio_link,despachado";
+  "id,numero,creado,actualizado,origen,estado,pago,medio_pago,entrega,cliente_id,nombre,telefono,direccion,nota_cliente,nota_interna,subtotal,costo_envio,descuento,total,seguimiento,email,dni,pasarela_estado,pasarela_operacion,envio_empresa,envio_codigo,envio_link,despachado";
 
 /** Los estados en el orden en que avanza un pedido. */
 export const ESTADOS: { id: EstadoPedido; nombre: string; plural: string }[] = [

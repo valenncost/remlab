@@ -120,6 +120,23 @@ async function ir(pagina, ruta) {
   errores.push(`${ruta}: pedidos de red que no terminan: ${[...pendientes.values()].join(" | ")}`);
 }
 
+/** Completa los datos del comprador en el carrito. Con `calle`, también la dirección de envío. */
+async function completarDatos(pagina, d) {
+  await pagina.getByLabel("Mail", { exact: true }).fill(d.email);
+  await pagina.getByLabel("Nombre", { exact: true }).fill(d.nombre);
+  await pagina.getByLabel("Apellido").fill(d.apellido);
+  await pagina.getByLabel("Código de área").fill(d.area);
+  await pagina.getByLabel("Número de teléfono").fill(d.numero);
+  if (d.dni) await pagina.getByLabel("DNI", { exact: true }).fill(d.dni);
+  if (d.calle) {
+    await pagina.getByLabel("Calle").fill(d.calle);
+    await pagina.getByLabel("Número", { exact: true }).fill(d.altura);
+    await pagina.getByLabel("Ciudad o localidad").fill(d.ciudad);
+    await pagina.getByLabel("Cód. postal").fill(d.cp);
+    await pagina.getByLabel("Provincia").selectOption(d.provincia);
+  }
+}
+
 async function entrar(pagina, email) {
   await pagina.getByLabel("Mail").fill(email);
   await pagina.getByLabel("Contraseña").fill(claves[email]);
@@ -282,13 +299,29 @@ try {
   await tienda.goto(origen + "/producto/lampara-de-luna", { waitUntil: "networkidle" });
   await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
   await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
-  await tienda.getByLabel("Tu nombre").waitFor();
+  await tienda.getByLabel("Nombre", { exact: true }).waitFor();
   await foto(tienda, "06-carrito", true);
   await tienda.getByRole("button", { name: "Hacer el pedido" }).click();
-  ok("carrito: pide nombre y WhatsApp", await tienda.getByText("Escribí tu nombre").isVisible());
-  await tienda.getByLabel("Tu nombre").fill("Camila Suárez");
-  await tienda.getByLabel("Tu WhatsApp").fill("291 555 0101");
-  await tienda.getByLabel(/Ciudad y dirección/).fill("Punta Alta, Rivadavia 100");
+  ok(
+    "carrito: pide los datos completos",
+    (await tienda.getByText("Escribí tu nombre.").isVisible()) &&
+      (await tienda.getByText("Escribí la calle.").isVisible()) &&
+      (await tienda.getByText("Elegí la provincia.").isVisible()),
+  );
+  await completarDatos(tienda, {
+    email: "camila@ejemplo.com",
+    nombre: "Camila",
+    apellido: "Suárez",
+    area: "0291",
+    numero: "15 555 0101",
+    dni: "30.111.222",
+    calle: "Rivadavia",
+    altura: "100",
+    ciudad: "Punta Alta",
+    cp: "8109",
+    provincia: "Buenos Aires",
+  });
+  await foto(tienda, "06b-carrito-datos", true);
   await tienda.getByRole("button", { name: "Hacer el pedido" }).click();
   await tienda.getByText(/Recibimos tu pedido #\d+/).waitFor({ timeout: 10000 });
   const numero = Number(/#(\d+)/.exec(await tienda.getByText(/Recibimos tu pedido #\d+/).textContent())[1]);
@@ -323,7 +356,7 @@ try {
     "detalle: piezas y variantes",
     (await panel.getByText("Azul · 2 × $12.990").count()) === 1 && (await panel.getByText("Luz cálida · 1 × $49.990").count()) === 1,
   );
-  ok("detalle: dirección del cliente", (await panel.getByText("Punta Alta, Rivadavia 100").count()) === 1);
+  ok("detalle: dirección completa, mail y DNI", (await panel.getByText("Rivadavia 100, Punta Alta (CP 8109), Buenos Aires").count()) === 1 && (await panel.getByText("DNI 30111222").count()) === 1 && (await panel.getByText("+54 9 291 5550101").count()) >= 1);
   await panel.getByRole("button", { name: "Confirmar pedido" }).click();
   await panel.getByText(`Pedido #${numero}: confirmado.`).waitFor({ timeout: 8000 });
   await panel.getByLabel("Envío").fill("3500");
@@ -441,10 +474,21 @@ try {
   await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
   await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
   ok("sin tarjeta: transferencia y otro medio", (await tienda.locator("label", { hasText: "Otro medio de pago" }).count()) === 1 && (await tienda.locator("label", { hasText: "Tarjeta de crédito" }).count()) === 0);
-  await tienda.locator("label", { hasText: "10% de descuento" }).click();
+  await tienda.locator("label", { hasText: "10% OFF" }).click();
   ok("descuento en el resumen", (await tienda.getByText("−$1.499").count()) === 1 && (await tienda.getByText("$13.491").count()) >= 1);
-  await tienda.getByLabel("Tu nombre").fill("Pedro Gil");
-  await tienda.getByLabel("Tu WhatsApp").fill("291 555 0404");
+  await completarDatos(tienda, {
+    email: "pedro@ejemplo.com",
+    nombre: "Pedro",
+    apellido: "Gil",
+    area: "291",
+    numero: "5550404",
+    dni: "28123123",
+    calle: "Alsina",
+    altura: "55",
+    ciudad: "Bahía Blanca",
+    cp: "8000",
+    provincia: "Buenos Aires",
+  });
   await foto(tienda, "15b-carrito-transferencia", true);
   await tienda.getByRole("button", { name: "Hacer el pedido · $13.491" }).click();
   await tienda.getByText(/Recibimos tu pedido #\d+/).waitFor({ timeout: 10000 });
@@ -477,12 +521,26 @@ try {
   await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
   await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
   await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
-  await tienda.getByLabel("Tu nombre").fill("Julia Ortiz");
-  await tienda.getByLabel("Tu WhatsApp").fill("291 555 0303");
   ok("ofrece Mercado Pago con Rapipago y Pago Fácil", (await tienda.locator("label", { hasText: "Rapipago, Pago Fácil" }).count()) === 1);
+  await tienda.locator("label", { hasText: "Retiro en" }).click();
+  ok("retiro sin tarjeta Mobbex: no pide DNI ni dirección", (await tienda.getByLabel("DNI", { exact: true }).count()) === 0 && (await tienda.getByLabel("Calle").count()) === 0);
   await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
-  ok("Mercado Pago: pide el mail y no el DNI", (await tienda.getByText("Escribí tu mail").isVisible()) && (await tienda.getByLabel("Tu DNI").count()) === 0);
-  await tienda.getByLabel("Tu mail").fill("julia@ejemplo.com");
+  ok("pide un mail válido", await tienda.getByText("Escribí un mail válido").isVisible());
+  await completarDatos(tienda, { email: "julia@ejemplo.com", nombre: "Julia", apellido: "Ortiz", area: "291", numero: "5550303" });
+  await tienda.locator("label", { hasText: "Envío por" }).click();
+  await completarDatos(tienda, {
+    email: "julia@ejemplo.com",
+    nombre: "Julia",
+    apellido: "Ortiz",
+    area: "291",
+    numero: "5550303",
+    dni: "33444555",
+    calle: "Belgrano",
+    altura: "1200",
+    ciudad: "Córdoba",
+    cp: "X5000",
+    provincia: "Córdoba",
+  });
   await foto(tienda, "16-carrito-tarjeta", true);
   await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
   await tienda.waitForURL(/\/pedido\?c=.*status=200/, { timeout: 15000 });

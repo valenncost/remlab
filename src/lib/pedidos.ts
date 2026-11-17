@@ -13,6 +13,7 @@ export interface PedidoNuevo {
   /** "Tarjeta", "Transferencia" o "Efectivo"; vacío si el carrito no preguntó. */
   medioPago?: string;
   email?: string;
+  dni?: string;
 }
 
 /** `true` si la tienda puede guardar pedidos (hay base conectada). */
@@ -43,6 +44,7 @@ export async function guardarPedido(
         nota: pedido.nota,
         medio_pago: pedido.medioPago ?? "",
         email: pedido.email ?? "",
+        dni: pedido.dni ?? "",
         items: pedido.lineas.map(({ slug, color, opcion, cantidad }) => ({ slug, color, opcion, cantidad })),
       },
     }),

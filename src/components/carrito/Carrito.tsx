@@ -28,6 +28,7 @@ import { precio } from "@/lib/formato";
 import { guardarPedidoAPagar, usePagoDeMuestra } from "@/lib/pago-muestra";
 import { abrirPago, guardaPedidos, guardarPedido, leerPasarela, type EstadoPasarela } from "@/lib/pedidos";
 import { linkWhatsApp, mensajePedido, type Entrega } from "@/lib/whatsapp";
+import { DatosDelComprador, leerComprador, ORDEN_CAMPOS, type ErroresComprador } from "./DatosDelComprador";
 import { DatosParaTransferir } from "./DatosParaTransferir";
 
 const campo =
@@ -79,7 +80,9 @@ export function Carrito() {
   const hayTarjeta = tarjetaReal || (muestra && guardaPedidos);
   // Transferencia con datos cargados en el panel: se ofrece aunque no haya tarjeta.
   const datosTransferencia = negocio.transferencia;
-  const hayTransferencia = guardaPedidos && !!(datosTransferencia.alias || datosTransferencia.cbu);
+  // La transferencia siempre se ofrece; si hay alias o CBU cargados, se muestran al pedir.
+  const hayTransferencia = guardaPedidos;
+  const conDatosTransferencia = !!(datosTransferencia.alias || datosTransferencia.cbu);
   const preguntaPago = hayTarjeta || hayTransferencia;
   // Lo elegido, si sigue disponible; si no, la primera opción (tarjeta si hay).
   const disponibles: FormaDePago[] = [
@@ -101,12 +104,7 @@ export function Carrito() {
   const esMercadoPago = pasarela?.proveedor === "mercadopago";
   // Mobbex pide el DNI desde la tienda; Mercado Pago lo pide en su propia página.
   const pideDni = conPasarela && !esMercadoPago;
-  const [errores, setErrores] = useState<{
-    nombre?: string;
-    telefono?: string;
-    email?: string;
-    dni?: string;
-  }>({});
+  const [errores, setErrores] = useState<ErroresComprador>({});
   /** El pedido se guardó pero no se pudo abrir el pago. */
   const [faltaPagar, setFaltaPagar] = useState<{ mensaje: string; seguimiento?: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -147,7 +145,7 @@ export function Carrito() {
         titulo: "Transferencia",
         detalle:
           negocio.transferencia.descuento > 0
-            ? `${negocio.transferencia.descuento}% de descuento`
+            ? `${negocio.transferencia.descuento}% OFF`
             : "Te pasamos los datos",
       },
       ...(entrega === "retiro"
@@ -284,34 +282,15 @@ export function Carrito() {
   const alPedir = async (evento: React.FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     const datos = new FormData(evento.currentTarget);
-    const leer = (nombre: string) => String(datos.get(nombre) ?? "").trim();
-    const nombre = leer("nombre");
-    const telefono = leer("telefono");
-    const direccion = entrega === "envio" ? leer("direccion") : "";
-    const nota = leer("nota");
-
-    const faltan: typeof errores = {};
-    if (nombre.length < 2)
-      faltan.nombre =
-        "Escribí tu nombre para saber a nombre de quién va el pedido.";
-    if (telefono.replace(/\D/g, "").length < 6) {
-      faltan.telefono =
-        "Escribí tu número de WhatsApp con el código de área, por ejemplo 291 471 2174.";
-    }
-    const email = leer("email").toLowerCase();
-    const dni = leer("dni").replace(/\D/g, "");
-    if (conPasarela) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-        faltan.email = "Escribí tu mail: ahí te llega el comprobante del pago.";
-      if (pideDni && (dni.length < 7 || dni.length > 9))
-        faltan.dni = "Escribí tu DNI, sin puntos. Lo pide el banco para pagar con tarjeta.";
-    }
+    const { comprador, errores: faltan } = leerComprador(datos, { entrega, pideDni });
     setErrores(faltan);
-    const primero = (["nombre", "telefono", "email", "dni"] as const).find((c) => faltan[c]);
-    if (primero) {
+    if (!comprador) {
+      const primero = ORDEN_CAMPOS.find((c) => faltan[c]);
       document.getElementById(`${id}-${primero}`)?.focus();
       return;
     }
+    const { nombre, telefono, direccion, email, dni } = comprador;
+    const nota = String(datos.get("nota") ?? "").trim();
 
     if (conPasarela) {
       // Pago con tarjeta: se guarda el pedido (los precios los pone la base) y se abre Mobbex.
@@ -328,6 +307,7 @@ export function Carrito() {
           lineas,
           medioPago: MEDIO.tarjeta,
           email,
+          dni,
         }));
         if (!seguimiento) throw new Error("No se pudo abrir el pago. Probá de nuevo en un rato.");
         const pago = await abrirPago({ seguimiento, email, dni });
@@ -399,6 +379,8 @@ export function Carrito() {
         nota,
         lineas,
         medioPago: preguntaPago ? MEDIO[formaDePago] : undefined,
+        email,
+        dni,
       }));
     } catch (error) {
       // Si no se pudo guardar, el pedido igual sale por WhatsApp con todo el detalle.
@@ -410,13 +392,17 @@ export function Carrito() {
       nombre,
       direccion,
       nota,
+      medioPago: preguntaPago ? MEDIO[formaDePago] || undefined : undefined,
+      descuento: descuentoTransferencia
+        ? { porcentaje: negocio.transferencia.descuento, monto: descuentoTransferencia }
+        : undefined,
     });
     setHecho({
       numero,
       mensaje,
       entrega,
       seguimiento,
-      transferir: preguntaPago && formaDePago === "transferencia" && hayTransferencia ? transferir : undefined,
+      transferir: preguntaPago && formaDePago === "transferencia" && conDatosTransferencia ? transferir : undefined,
     });
     setEnviando(false);
     if (numero) {
@@ -623,144 +609,15 @@ export function Carrito() {
           )}
 
           {guardaPedidos && (
-            <div className="mt-6 flex flex-col gap-4 border-t border-linea pt-5">
-              <div>
-                <label htmlFor={`${id}-nombre`} className={etiqueta}>
-                  Tu nombre
-                </label>
-                <input
-                  id={`${id}-nombre`}
-                  name="nombre"
-                  type="text"
-                  autoComplete="name"
-                  maxLength={80}
-                  aria-invalid={errores.nombre ? true : undefined}
-                  aria-describedby={
-                    errores.nombre ? `${id}-nombre-error` : undefined
-                  }
-                  onChange={() =>
-                    errores.nombre &&
-                    setErrores((e) => ({ ...e, nombre: undefined }))
-                  }
-                  className={campo}
-                />
-                {errores.nombre && (
-                  <p
-                    id={`${id}-nombre-error`}
-                    role="alert"
-                    className="mt-1.5 text-[0.875rem] text-rojo-vivo"
-                  >
-                    {errores.nombre}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label htmlFor={`${id}-telefono`} className={etiqueta}>
-                  Tu WhatsApp
-                </label>
-                <input
-                  id={`${id}-telefono`}
-                  name="telefono"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  maxLength={40}
-                  placeholder="291 471 2174"
-                  aria-invalid={errores.telefono ? true : undefined}
-                  aria-describedby={
-                    errores.telefono ? `${id}-telefono-error` : undefined
-                  }
-                  onChange={() =>
-                    errores.telefono &&
-                    setErrores((e) => ({ ...e, telefono: undefined }))
-                  }
-                  className={campo}
-                />
-                {errores.telefono && (
-                  <p
-                    id={`${id}-telefono-error`}
-                    role="alert"
-                    className="mt-1.5 text-[0.875rem] text-rojo-vivo"
-                  >
-                    {errores.telefono}
-                  </p>
-                )}
-              </div>
-              {conPasarela && (
-                <>
-                  <div>
-                    <label htmlFor={`${id}-email`} className={etiqueta}>
-                      Tu mail
-                    </label>
-                    <input
-                      id={`${id}-email`}
-                      name="email"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      maxLength={120}
-                      aria-invalid={errores.email ? true : undefined}
-                      aria-describedby={`${id}-email-${errores.email ? "error" : "ayuda"}`}
-                      onChange={() => errores.email && setErrores((e) => ({ ...e, email: undefined }))}
-                      className={campo}
-                    />
-                    {errores.email ? (
-                      <p id={`${id}-email-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
-                        {errores.email}
-                      </p>
-                    ) : (
-                      <p id={`${id}-email-ayuda`} className="mt-1.5 text-[0.875rem] text-tinta-2">
-                        Ahí te llega el comprobante del pago.
-                      </p>
-                    )}
-                  </div>
-                  {pideDni && (
-                  <div>
-                    <label htmlFor={`${id}-dni`} className={etiqueta}>
-                      Tu DNI
-                    </label>
-                    <input
-                      id={`${id}-dni`}
-                      name="dni"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={12}
-                      placeholder="30123456"
-                      aria-invalid={errores.dni ? true : undefined}
-                      aria-describedby={errores.dni ? `${id}-dni-error` : undefined}
-                      onChange={() => errores.dni && setErrores((e) => ({ ...e, dni: undefined }))}
-                      className={campo}
-                    />
-                    {errores.dni && (
-                      <p id={`${id}-dni-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
-                        {errores.dni}
-                      </p>
-                    )}
-                  </div>
-                  )}
-                </>
-              )}
-              {entrega === "envio" && (
-                <div>
-                  <label htmlFor={`${id}-direccion`} className={etiqueta}>
-                    Ciudad y dirección{" "}
-                    <span className="font-normal text-tinta-2">(opcional)</span>
-                  </label>
-                  <input
-                    id={`${id}-direccion`}
-                    name="direccion"
-                    type="text"
-                    autoComplete="street-address"
-                    maxLength={300}
-                    className={campo}
-                  />
-                  <p className="mt-1.5 text-[0.875rem] text-tinta-2">
-                    Sirve para pasarte el costo del envío.
-                  </p>
-                </div>
-              )}
-              <div>
+            <>
+              <DatosDelComprador
+                id={id}
+                entrega={entrega}
+                pideDni={pideDni}
+                errores={errores}
+                limpiar={(c) => setErrores((e) => ({ ...e, [c]: undefined }))}
+              />
+              <div className="mt-6 border-t border-linea pt-5">
                 <label htmlFor={`${id}-nota`} className={etiqueta}>
                   Aclaraciones{" "}
                   <span className="font-normal text-tinta-2">(opcional)</span>
@@ -773,7 +630,7 @@ export function Carrito() {
                   className={`${campo} resize-y`}
                 />
               </div>
-            </div>
+            </>
           )}
 
           {guardaPedidos ? (
@@ -858,8 +715,10 @@ export function Carrito() {
               </>
             ) : pagaConTarjeta ? (
               "En el paso siguiente cargás la tarjeta."
-            ) : formaDePago === "transferencia" && hayTransferencia ? (
-              "Al hacer el pedido te mostramos los datos para transferir."
+            ) : formaDePago === "transferencia" ? (
+              conDatosTransferencia
+                ? "Al hacer el pedido te mostramos los datos para transferir."
+                : "Guardamos tu pedido y te pasamos los datos para transferir por WhatsApp."
             ) : (
               "Guardamos tu pedido y te pasamos los datos para pagar por WhatsApp."
             )

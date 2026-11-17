@@ -51,16 +51,21 @@ Volvé a armar el ZIP (paso 1) y, en la app de Hostinger, elegí **Upload new fi
 
 Con esta opción, cada vez que subas cambios a `main` Hostinger vuelve a compilar y publicar solo.
 
-## Versión de Next.js: no subir de 16.2.x
+## Versión de Next.js y el compilador de Hostinger
 
-La tienda usa **Next.js 16.2.12** a propósito. El servidor de Hostinger tiene una versión vieja de la librería del sistema (glibc menor a 2.29) y el compilador de Next 16.3 en adelante necesita glibc 2.30, así que con esas versiones el deploy falla con este error:
+La tienda usa **Next.js 16.4.6**. Hasta noviembre de 2026 estuvo fija en la 16.2.12 porque el servidor de Hostinger tiene una librería del sistema vieja (glibc menor a 2.29) y el compilador nativo de Next 16.3 en adelante no arranca ahí:
 
 ```
 /lib64/libm.so.6: version `GLIBC_2.29' not found
-Failed to load next.config.ts
 ```
 
-Next 16.2.12 y anteriores piden glibc 2.17 y funcionan. Antes de actualizar Next, hay que confirmar que la versión nueva sea compatible con el servidor.
+Pero la 16.2.12 tiene vulnerabilidades graves (Hostinger mostraba 19), así que se resolvió así:
+
+- `@next/swc-wasm-nodejs` (el compilador de Next en WebAssembly, que no depende del sistema) está en las dependencias. En Hostinger el nativo falla, Next lo detecta y compila con este: tarda un poco más, pero funciona. En la compu se sigue usando el nativo.
+- La configuración está en `next.config.mjs` (JavaScript): cargarla no necesita compilador.
+- Para probar en la compu lo mismo que pasa en Hostinger: `NEXT_TEST_WASM=1 npm run build`.
+
+Al actualizar Next: subir también `@next/swc-wasm-nodejs` y `eslint-config-next` a la misma versión exacta, y correr `npm audit`.
 
 ## Se compila con webpack, no con Turbopack
 
@@ -71,7 +76,7 @@ src/app/globals.css.css
 node process exited before we could connect to it with exit status: 0
 ```
 
-Con webpack, Tailwind se procesa con PostCSS (`postcss.config.mjs`) dentro del mismo proceso y compila bien. El análisis automático de Hostinger sugiere renombrar `globals.css.css` o borrar un `…next.config.ts`: no hay que hacerlo, esos nombres son internos del compilador y de Hostinger, no archivos del proyecto.
+Con webpack, Tailwind se procesa con PostCSS (`postcss.config.mjs`) dentro del mismo proceso y compila bien. El análisis automático de Hostinger sugiere renombrar `globals.css.css` o borrar un `…next.config.mjs`: no hay que hacerlo, esos nombres son internos del compilador y de Hostinger, no archivos del proyecto.
 
 ## Si algo falla
 

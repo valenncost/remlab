@@ -46,6 +46,8 @@ export function numeroWhatsApp(telefono: string): string {
   let digitos = telefono.replace(/\D/g, "");
   if (digitos.length < 8) return "";
   if (digitos.startsWith("00")) digitos = digitos.slice(2);
+  // Con prefijo de otro país (+598, +56…) se usa tal cual.
+  if (telefono.trim().startsWith("+") && !digitos.startsWith("54")) return digitos;
   if (digitos.startsWith("54")) {
     const resto = digitos.slice(2).replace(/^9/, "");
     return `549${resto}`;

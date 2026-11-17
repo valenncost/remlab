@@ -369,6 +369,12 @@ function Contenido({ numero }: { numero: number }) {
             ) : (
               <p className="mt-1 text-tinta-2">Sin teléfono cargado.</p>
             )}
+            {(pedido.email || pedido.dni) && (
+              <p className="mt-1 text-[0.9375rem] text-tinta-2">
+                {pedido.email && <span className="block break-all">{pedido.email}</span>}
+                {pedido.dni && <span className="block">DNI {pedido.dni}</span>}
+              </p>
+            )}
             {chat && (
               <a href={chat} target="_blank" rel="noopener noreferrer" className="boton boton-linea boton-chico mt-2 w-full">
                 <IconoMensaje className="size-5" /> Abrir el chat de WhatsApp

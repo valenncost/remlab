@@ -45,6 +45,9 @@ export interface DatosDelPedido {
   nombre?: string;
   direccion?: string;
   nota?: string;
+  /** Cómo eligió pagar y, si hubo, el descuento por transferencia. */
+  medioPago?: string;
+  descuento?: { porcentaje: number; monto: number };
 }
 
 export function mensajePedido(tienda: Tienda, lineas: LineaCarrito[], datos: DatosDelPedido): string {
@@ -69,15 +72,26 @@ export function mensajePedido(tienda: Tienda, lineas: LineaCarrito[], datos: Dat
     "",
     ...detalle,
     "",
-    `Total sin envío: ${precio(total)}`,
+    ...(datos.descuento && datos.descuento.monto > 0
+      ? [
+          `Subtotal: ${precio(total)}`,
+          `Descuento por transferencia (${datos.descuento.porcentaje}% OFF): -${precio(datos.descuento.monto)}`,
+          `Total sin envío: ${precio(total - datos.descuento.monto)}`,
+        ]
+      : [`Total sin envío: ${precio(total)}`]),
+    ...dato("Pago", datos.medioPago),
     `Entrega: ${textoEntrega(negocio, datos.entrega)}`,
     ...dato("Dirección", datos.entrega === "envio" ? datos.direccion : ""),
     ...dato("Nombre", datos.nombre),
     ...dato("Nota", datos.nota),
     "",
-    datos.entrega === "envio"
-      ? "¿Me pasan el costo del envío y cómo pagar?"
-      : "¿Me confirman el pedido y cómo pagar?",
+    datos.medioPago === "Transferencia"
+      ? datos.entrega === "envio"
+        ? "¿Me pasan el costo del envío y los datos para transferir?"
+        : "¿Me pasan los datos para transferir?"
+      : datos.entrega === "envio"
+        ? "¿Me pasan el costo del envío y cómo pagar?"
+        : "¿Me confirman el pedido y cómo pagar?",
   ].join("\n");
 }
 
