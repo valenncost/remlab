@@ -4,12 +4,13 @@
 // el pago y el envío. Al volver de pagar con tarjeta, confirma el pago con la pasarela.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { IconoAlerta, IconoTarjeta, IconoTilde } from "@/components/sitio/Iconos";
 import { useTienda } from "@/components/sitio/ProveedorTienda";
 import { precio } from "@/lib/formato";
-import { abrirPago, verificarPago, verPedido, type PedidoPublico } from "@/lib/pedidos";
+import { abrirPago, leerPasarela, verificarPago, verPedido, type PedidoPublico } from "@/lib/pedidos";
 import { linkWhatsApp } from "@/lib/whatsapp";
+import { DatosParaTransferir } from "./DatosParaTransferir";
 
 const campo =
   "mt-1.5 block min-h-12 w-full appearance-none rounded-lg bg-fondo px-3.5 py-3 text-base text-tinta shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-shadow duration-200 placeholder:text-tinta-2/70 hover:shadow-[inset_0_0_0_1.5px_var(--color-tinta-2)] focus:shadow-[inset_0_0_0_1.5px_var(--color-tinta)] focus:outline-none aria-invalid:shadow-[inset_0_0_0_1.5px_var(--color-rojo-vivo)]";
@@ -24,9 +25,13 @@ const fecha = (iso: string) =>
 export function SeguimientoPedido() {
   const parametros = useSearchParams();
   const codigo = parametros.get("c") ?? "";
-  // Mobbex vuelve con ?status=200 (aprobado), 0 (cancelado) o un código de rechazo.
+  // Al volver de pagar, la pasarela agrega ?status=: Mobbex 200 (aprobado), 1-2 (pendiente,
+  // por ejemplo efectivo) o un código de rechazo; Mercado Pago approved, pending, in_process,
+  // rejected o null (si volvió sin pagar).
   const volvioDePagar = parametros.has("status");
   const estadoAlVolver = parametros.get("status") ?? "";
+  const volvioAprobado = estadoAlVolver === "200" || estadoAlVolver === "approved";
+  const volvioPendiente = ["1", "2", "pending", "in_process"].includes(estadoAlVolver);
   const [carga, setCarga] = useState<Carga>({ fase: "cargando" });
   const [confirmando, setConfirmando] = useState(false);
   const [estadoPasarela, setEstadoPasarela] = useState("");
@@ -62,7 +67,7 @@ export function SeguimientoPedido() {
         return;
       }
       // Volvió aprobado pero el aviso de Mobbex puede tardar unos segundos: se reintenta un rato.
-      if (volvioDePagar && estadoAlVolver === "200" && vueltas++ < 12) {
+      if (volvioDePagar && volvioAprobado && vueltas++ < 12) {
         setConfirmando(true);
         reloj = window.setTimeout(revisar, 3500);
       } else setConfirmando(false);
@@ -72,7 +77,7 @@ export function SeguimientoPedido() {
       vigente = false;
       window.clearTimeout(reloj);
     };
-  }, [cargar, codigo, volvioDePagar, estadoAlVolver]);
+  }, [cargar, codigo, volvioDePagar, volvioAprobado]);
 
   if (carga.fase === "cargando") {
     return (
@@ -105,7 +110,8 @@ export function SeguimientoPedido() {
       pedido={carga.pedido}
       codigo={codigo}
       confirmando={confirmando}
-      rechazado={volvioDePagar && estadoAlVolver !== "200" && carga.pedido.pago !== "pagado"}
+      rechazado={volvioDePagar && !volvioAprobado && !volvioPendiente && carga.pedido.pago !== "pagado"}
+      pendiente={volvioPendiente || ["Pendiente", "En revisión"].includes(estadoPasarela)}
       estadoPasarela={estadoPasarela}
     />
   );
@@ -128,12 +134,14 @@ function Pedido({
   codigo,
   confirmando,
   rechazado,
+  pendiente,
   estadoPasarela,
 }: {
   pedido: PedidoPublico;
   codigo: string;
   confirmando: boolean;
   rechazado: boolean;
+  pendiente: boolean;
   estadoPasarela: string;
 }) {
   const { negocio } = useTienda();
@@ -168,13 +176,18 @@ function Pedido({
           <div className="mt-7">
             {confirmando ? (
               <Aviso tono="espera" titulo="Estamos confirmando tu pago…">
-                Mobbex nos avisa en unos segundos. No hace falta que hagas nada.
+                La plataforma de pagos nos avisa en unos segundos. No hace falta que hagas nada.
+              </Aviso>
+            ) : pendiente ? (
+              <Aviso tono="espera" titulo="Tu pago está pendiente">
+                Si elegiste pagar en efectivo (Rapipago o Pago Fácil), acercate con el cupón que te dieron. Cuando se
+                acredite, el pedido se confirma solo y te avisamos.
               </Aviso>
             ) : (
               <>
                 <Aviso tono="error" titulo={rechazado ? "El pago no se completó" : "Falta pagar el pedido"}>
                   {rechazado
-                    ? `${estadoPasarela && estadoPasarela !== "Esperando el pago" ? `Mobbex dice: ${estadoPasarela.toLowerCase()}. ` : ""}No se te cobró nada. Podés intentar de nuevo o escribirnos para pagar de otra forma.`
+                    ? `${estadoPasarela && estadoPasarela !== "Esperando el pago" ? `Estado del pago: ${estadoPasarela.toLowerCase()}. ` : ""}No se te cobró nada. Podés intentar de nuevo o escribirnos para pagar de otra forma.`
                     : "Tu pedido está guardado. Podés pagarlo ahora con tarjeta o escribirnos para pagar de otra forma."}
                 </Aviso>
                 <PagarDeNuevo codigo={codigo} total={pedido.total} />
@@ -188,7 +201,29 @@ function Pedido({
             {pedido.entrega === "envio" ? ", con el código para seguir el envío." : " y esté listo para retirar."}
           </p>
         )}
-        {!cancelado && !conTarjeta && actual === 0 && (
+        {!cancelado &&
+          pedido.medio_pago === "Transferencia" &&
+          pedido.pago !== "pagado" &&
+          (negocio.transferencia.alias || negocio.transferencia.cbu) && (
+            <div className="mt-7 max-w-xl">
+              <p className="text-lg text-tinta-2">
+                Transferí {precio(pedido.total)} y mandanos el comprobante por WhatsApp.
+              </p>
+              <DatosParaTransferir datos={negocio.transferencia} total={pedido.total} className="mt-5" />
+              <a
+                href={linkWhatsApp(
+                  negocio,
+                  `Hola ${negocio.nombre}, te mando el comprobante de la transferencia del pedido #${pedido.numero} (${precio(pedido.total)}).`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="boton boton-rojo mt-5"
+              >
+                Mandar el comprobante
+              </a>
+            </div>
+          )}
+        {!cancelado && !conTarjeta && pedido.medio_pago !== "Transferencia" && actual === 0 && (
           <p className="mt-4 max-w-xl text-lg text-tinta-2">
             Te escribimos por WhatsApp para confirmarlo y coordinar el pago
             {pedido.entrega === "envio" ? " y el envío." : " y el retiro."}
@@ -363,7 +398,10 @@ function PagarDeNuevo({ codigo, total }: { codigo: string; total: number }) {
   const id = useId();
   const [error, setError] = useState("");
   const [abriendo, setAbriendo] = useState(false);
-  const formulario = useRef<HTMLFormElement>(null);
+  const [pideDni, setPideDni] = useState(true);
+  useEffect(() => {
+    leerPasarela().then((p) => p && setPideDni(p.proveedor === "mobbex"));
+  }, []);
 
   const pagar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -371,7 +409,7 @@ function PagarDeNuevo({ codigo, total }: { codigo: string; total: number }) {
     const email = String(datos.get("email") ?? "").trim().toLowerCase();
     const dni = String(datos.get("dni") ?? "").replace(/\D/g, "");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("Escribí tu mail.");
-    if (dni.length < 7 || dni.length > 9) return setError("Escribí tu DNI, sin puntos.");
+    if (pideDni && (dni.length < 7 || dni.length > 9)) return setError("Escribí tu DNI, sin puntos.");
     setError("");
     setAbriendo(true);
     try {
@@ -385,19 +423,21 @@ function PagarDeNuevo({ codigo, total }: { codigo: string; total: number }) {
   };
 
   return (
-    <form ref={formulario} onSubmit={pagar} noValidate className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
+    <form onSubmit={pagar} noValidate className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
       <div>
         <label htmlFor={`${id}-email`} className="block text-[0.9375rem] font-medium">
           Tu mail
         </label>
         <input id={`${id}-email`} name="email" type="email" inputMode="email" autoComplete="email" className={campo} />
       </div>
-      <div>
-        <label htmlFor={`${id}-dni`} className="block text-[0.9375rem] font-medium">
-          Tu DNI
-        </label>
-        <input id={`${id}-dni`} name="dni" type="text" inputMode="numeric" autoComplete="off" maxLength={12} className={campo} />
-      </div>
+      {pideDni && (
+        <div>
+          <label htmlFor={`${id}-dni`} className="block text-[0.9375rem] font-medium">
+            Tu DNI
+          </label>
+          <input id={`${id}-dni`} name="dni" type="text" inputMode="numeric" autoComplete="off" maxLength={12} className={campo} />
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-[0.875rem] text-rojo-vivo sm:col-span-2">
           {error}
@@ -405,7 +445,7 @@ function PagarDeNuevo({ codigo, total }: { codigo: string; total: number }) {
       )}
       <button type="submit" disabled={abriendo} className="boton boton-rojo sm:col-span-2">
         <IconoTarjeta className="size-5" />
-        {abriendo ? "Abriendo el pago…" : `Pagar ${precio(total)} con tarjeta`}
+        {abriendo ? "Abriendo el pago…" : `Pagar ${precio(total)}`}
       </button>
     </form>
   );

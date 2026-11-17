@@ -101,6 +101,8 @@ export interface Negocio {
   envios: { empresa: string; alcance: string; costo: string };
   retiro: { publico: string; costo: string };
   mediosDePago: { nombre: string; nota?: string }[];
+  /** Pago por transferencia: descuento (en %) y los datos de la cuenta que ve el cliente al pedir. */
+  transferencia: { descuento: number; alias: string; cbu: string; titular: string; banco: string };
   cambios: string;
   personalizados: {
     hacen: string[];

@@ -39,6 +39,8 @@ export const negocio: Negocio = {
     { nombre: "Transferencia" },
     { nombre: "Efectivo", nota: "solo para retiro en persona" },
   ],
+  // Se completa desde el panel (Ajustes → Pagos): sin alias ni CBU, la tienda no los muestra.
+  transferencia: { descuento: 0, alias: "", cbu: "", titular: "", banco: "" },
   cambios: "Si la pieza llega dañada, se hace la devolución en un plazo aproximado de 5 a 10 días.",
   personalizados: {
     hacen: ["Llaveros", "Vasos", "Soportes para celulares", "Y más"],

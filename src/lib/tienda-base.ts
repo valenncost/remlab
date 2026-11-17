@@ -121,6 +121,7 @@ export function completarNegocio(guardado: Partial<Negocio> | null | undefined):
     envios: { ...base.envios, ...g.envios },
     retiro: { ...base.retiro, ...g.retiro },
     personalizados: { ...base.personalizados, ...g.personalizados },
+    transferencia: { ...base.transferencia, ...g.transferencia },
     mediosDePago: Array.isArray(g.mediosDePago) ? g.mediosDePago : base.mediosDePago,
   };
 }

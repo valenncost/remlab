@@ -299,7 +299,7 @@ function Contenido({ numero }: { numero: number }) {
           <Tarjeta titulo="Cobro">
             {pedido.pasarela_estado && (
               <p className="mb-4 rounded-lg bg-white/4 px-3.5 py-3 text-[0.9375rem]">
-                <span className="font-semibold">Tarjeta por Mobbex:</span> {pedido.pasarela_estado.toLowerCase()}
+                <span className="font-semibold">Pago en línea:</span> {pedido.pasarela_estado.toLowerCase()}
                 {pedido.pasarela_operacion && (
                   <span className="block text-tinta-2">Operación {pedido.pasarela_operacion}</span>
                 )}

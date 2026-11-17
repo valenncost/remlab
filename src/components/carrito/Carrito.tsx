@@ -28,6 +28,7 @@ import { precio } from "@/lib/formato";
 import { guardarPedidoAPagar, usePagoDeMuestra } from "@/lib/pago-muestra";
 import { abrirPago, guardaPedidos, guardarPedido, leerPasarela, type EstadoPasarela } from "@/lib/pedidos";
 import { linkWhatsApp, mensajePedido, type Entrega } from "@/lib/whatsapp";
+import { DatosParaTransferir } from "./DatosParaTransferir";
 
 const campo =
   "mt-1.5 block min-h-12 w-full appearance-none rounded-lg bg-fondo px-3.5 py-3 text-base text-tinta shadow-[inset_0_0_0_1.5px_var(--color-linea)] transition-shadow duration-200 placeholder:text-tinta-2/70 hover:shadow-[inset_0_0_0_1.5px_var(--color-tinta-2)] focus:shadow-[inset_0_0_0_1.5px_var(--color-tinta)] focus:outline-none aria-invalid:shadow-[inset_0_0_0_1.5px_var(--color-rojo-vivo)]";
@@ -41,14 +42,17 @@ interface Hecho {
   entrega: Entrega;
   /** Código de la página pública del pedido (/pedido?c=...). */
   seguimiento?: string;
+  /** Si eligió transferencia: el total a transferir (con el descuento que puso la base). */
+  transferir?: number;
 }
 
-type FormaDePago = "tarjeta" | "transferencia" | "efectivo";
+type FormaDePago = "tarjeta" | "transferencia" | "efectivo" | "otro";
 
 const MEDIO: Record<FormaDePago, string> = {
   tarjeta: "Tarjeta",
   transferencia: "Transferencia",
   efectivo: "Efectivo",
+  otro: "",
 };
 
 export function Carrito() {
@@ -60,12 +64,7 @@ export function Carrito() {
   const listo = useCarritoListo();
   const muestra = usePagoDeMuestra();
   const [entrega, setEntrega] = useState<Entrega>("envio");
-  const [eleccionPago, setEleccionPago] = useState<FormaDePago>("tarjeta");
-  // El efectivo es solo para retiro: si cambia a envío, vuelve a tarjeta.
-  const formaDePago =
-    eleccionPago === "efectivo" && entrega !== "retiro"
-      ? "tarjeta"
-      : eleccionPago;
+  const [eleccionPago, setEleccionPago] = useState<FormaDePago | null>(null);
   // Pasarela de pagos real (Mobbex). En modo prueba solo se ofrece entrando con ?demo,
   // para que nadie de afuera "pague" con una tarjeta de prueba.
   const [pasarela, setPasarela] = useState<EstadoPasarela | null>(null);
@@ -77,9 +76,31 @@ export function Carrito() {
     };
   }, []);
   const tarjetaReal = guardaPedidos && !!pasarela?.activa && (!pasarela.prueba || muestra);
-  const preguntaPago = tarjetaReal || (muestra && guardaPedidos);
+  const hayTarjeta = tarjetaReal || (muestra && guardaPedidos);
+  // Transferencia con datos cargados en el panel: se ofrece aunque no haya tarjeta.
+  const datosTransferencia = negocio.transferencia;
+  const hayTransferencia = guardaPedidos && !!(datosTransferencia.alias || datosTransferencia.cbu);
+  const preguntaPago = hayTarjeta || hayTransferencia;
+  // Lo elegido, si sigue disponible; si no, la primera opción (tarjeta si hay).
+  const disponibles: FormaDePago[] = [
+    ...(hayTarjeta ? (["tarjeta"] as const) : []),
+    "transferencia",
+    ...(entrega === "retiro" ? (["efectivo"] as const) : []),
+    // Sin cobro con tarjeta en la tienda, el resto (Mercado Pago, etc.) se coordina por WhatsApp.
+    ...(tarjetaReal ? [] : (["otro"] as const)),
+  ];
+  const formaDePago: FormaDePago =
+    eleccionPago && disponibles.includes(eleccionPago) ? eleccionPago : disponibles[0];
   const pagaConTarjeta = preguntaPago && formaDePago === "tarjeta";
+  const descuentoTransferencia =
+    preguntaPago && formaDePago === "transferencia" && datosTransferencia.descuento > 0
+      ? Math.round((total(tienda, lineas) * datosTransferencia.descuento) / 100)
+      : 0;
+  const aPagar = total(tienda, lineas) - descuentoTransferencia;
   const conPasarela = pagaConTarjeta && tarjetaReal;
+  const esMercadoPago = pasarela?.proveedor === "mercadopago";
+  // Mobbex pide el DNI desde la tienda; Mercado Pago lo pide en su propia página.
+  const pideDni = conPasarela && !esMercadoPago;
   const [errores, setErrores] = useState<{
     nombre?: string;
     telefono?: string;
@@ -106,15 +127,28 @@ export function Carrito() {
 
   const FORMAS_DE_PAGO: { id: FormaDePago; titulo: string; detalle: string }[] =
     [
-      {
-        id: "tarjeta",
-        titulo: "Tarjeta de crédito o débito",
-        detalle: "Pagás ahora",
-      },
+      ...(hayTarjeta
+        ? [
+            tarjetaReal && esMercadoPago
+              ? {
+                  id: "tarjeta" as const,
+                  titulo: "Mercado Pago",
+                  detalle: "Tarjeta, Rapipago, Pago Fácil o dinero en cuenta",
+                }
+              : {
+                  id: "tarjeta" as const,
+                  titulo: "Tarjeta de crédito o débito",
+                  detalle: "Pagás ahora",
+                },
+          ]
+        : []),
       {
         id: "transferencia",
         titulo: "Transferencia",
-        detalle: "Te pasamos los datos",
+        detalle:
+          negocio.transferencia.descuento > 0
+            ? `${negocio.transferencia.descuento}% de descuento`
+            : "Te pasamos los datos",
       },
       ...(entrega === "retiro"
         ? [
@@ -125,6 +159,15 @@ export function Carrito() {
             },
           ]
         : []),
+      ...(tarjetaReal
+        ? []
+        : [
+            {
+              id: "otro" as const,
+              titulo: "Otro medio de pago",
+              detalle: "Lo coordinamos por WhatsApp",
+            },
+          ]),
     ];
 
   if (!listo) {
@@ -134,6 +177,41 @@ export function Carrito() {
         aria-busy="true"
         className="mt-10 h-72 animate-pulse rounded-2xl bg-panel"
       />
+    );
+  }
+
+  if (hecho?.numero && hecho.transferir !== undefined) {
+    return (
+      <div className="mt-10 max-w-xl" role="status">
+        <p className="flex items-center gap-3 text-xl font-semibold">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rojo text-white">
+            <IconoTilde className="size-5" />
+          </span>
+          Recibimos tu pedido #{hecho.numero}
+        </p>
+        <p className="mt-3 text-lg text-tinta-2">
+          Transferí {precio(hecho.transferir)} y mandanos el comprobante por WhatsApp. Con eso lo confirmamos.
+        </p>
+        <DatosParaTransferir datos={negocio.transferencia} total={hecho.transferir} className="mt-6" />
+        <div className="mt-7 flex flex-col gap-3 xs:flex-row">
+          <a
+            href={linkWhatsApp(
+              negocio,
+              `Hola ${negocio.nombre}, hice el pedido #${hecho.numero} en la web y pagué por transferencia ${precio(hecho.transferir)}. Te mando el comprobante.`,
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="boton boton-rojo"
+          >
+            Mandar el comprobante
+          </a>
+          {hecho.seguimiento && (
+            <Link href={`/pedido?c=${hecho.seguimiento}`} className="boton boton-linea">
+              Ver el estado del pedido
+            </Link>
+          )}
+        </div>
+      </div>
     );
   }
 
@@ -225,7 +303,7 @@ export function Carrito() {
     if (conPasarela) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         faltan.email = "Escribí tu mail: ahí te llega el comprobante del pago.";
-      if (dni.length < 7 || dni.length > 9)
+      if (pideDni && (dni.length < 7 || dni.length > 9))
         faltan.dni = "Escribí tu DNI, sin puntos. Lo pide el banco para pagar con tarjeta.";
     }
     setErrores(faltan);
@@ -311,8 +389,9 @@ export function Carrito() {
     setEnviando(true);
     let numero: number | undefined;
     let seguimiento: string | undefined;
+    let transferir: number | undefined;
     try {
-      ({ numero, seguimiento } = await guardarPedido({
+      ({ numero, seguimiento, total: transferir } = await guardarPedido({
         nombre,
         telefono,
         entrega,
@@ -332,7 +411,13 @@ export function Carrito() {
       direccion,
       nota,
     });
-    setHecho({ numero, mensaje, entrega, seguimiento });
+    setHecho({
+      numero,
+      mensaje,
+      entrega,
+      seguimiento,
+      transferir: preguntaPago && formaDePago === "transferencia" && hayTransferencia ? transferir : undefined,
+    });
     setEnviando(false);
     if (numero) {
       vaciar();
@@ -456,6 +541,22 @@ export function Carrito() {
               {precio(total(tienda, lineas))}
             </dd>
           </div>
+          {descuentoTransferencia > 0 && (
+            <>
+              <div className="mt-2 flex justify-between gap-4">
+                <dt className="text-tinta-2">
+                  Descuento por transferencia ({negocio.transferencia.descuento}%)
+                </dt>
+                <dd className="text-ok">−{precio(descuentoTransferencia)}</dd>
+              </div>
+              <div className="mt-2 flex justify-between gap-4 border-t border-linea pt-2">
+                <dt className="font-semibold">Total</dt>
+                <dd aria-live="polite" className="font-semibold">
+                  {precio(aPagar)}
+                </dd>
+              </div>
+            </>
+          )}
         </dl>
 
         <form onSubmit={alPedir} noValidate>
@@ -511,7 +612,7 @@ export function Carrito() {
                       onChange={() => setEleccionPago(f.id)}
                       className="sr-only"
                     />
-                    <span className="font-semibold">{f.titulo}</span>
+                    <span className="shrink-0 font-semibold">{f.titulo}</span>
                     <span className="text-right text-[0.875rem] text-tinta-2">
                       {f.detalle}
                     </span>
@@ -613,6 +714,7 @@ export function Carrito() {
                       </p>
                     )}
                   </div>
+                  {pideDni && (
                   <div>
                     <label htmlFor={`${id}-dni`} className={etiqueta}>
                       Tu DNI
@@ -636,6 +738,7 @@ export function Carrito() {
                       </p>
                     )}
                   </div>
+                  )}
                 </>
               )}
               {entrega === "envio" && (
@@ -685,7 +788,9 @@ export function Carrito() {
                   : `Ir a pagar ${precio(total(tienda, lineas))}`
                 : enviando
                   ? "Guardando el pedido…"
-                  : "Hacer el pedido"}
+                  : descuentoTransferencia > 0
+                    ? `Hacer el pedido · ${precio(aPagar)}`
+                    : "Hacer el pedido"}
             </button>
           ) : (
             <a
@@ -745,11 +850,16 @@ export function Carrito() {
           {preguntaPago ? (
             conPasarela ? (
               <>
-                Pagás en Mobbex, la plataforma de pagos, y volvés acá con el pedido confirmado.
-                {pasarela?.prueba && " Modo prueba: usá una tarjeta de prueba de Mobbex."}
+                {esMercadoPago
+                  ? "Pagás en Mercado Pago y volvés acá con el pedido confirmado."
+                  : "Pagás en Mobbex, la plataforma de pagos, y volvés acá con el pedido confirmado."}
+                {pasarela?.prueba &&
+                  ` Modo prueba: usá una tarjeta de prueba de ${esMercadoPago ? "Mercado Pago" : "Mobbex"}.`}
               </>
             ) : pagaConTarjeta ? (
               "En el paso siguiente cargás la tarjeta."
+            ) : formaDePago === "transferencia" && hayTransferencia ? (
+              "Al hacer el pedido te mostramos los datos para transferir."
             ) : (
               "Guardamos tu pedido y te pasamos los datos para pagar por WhatsApp."
             )

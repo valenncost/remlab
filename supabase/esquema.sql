@@ -370,9 +370,19 @@ begin
     v_orden := v_orden + 1;
   end loop;
 
-  update public.pedidos set subtotal = v_subtotal where id = v_pedido;
+  -- Descuento por transferencia: el porcentaje sale de los datos del negocio (Ajustes),
+  -- se aplica sobre las piezas y lo calcula la base, no el navegador.
+  if not v_admin and v_medio = 'Transferencia' then
+    v_descuento := round(v_subtotal * least(greatest(coalesce(
+      (select (a.valor -> 'transferencia' ->> 'descuento')::numeric
+       from public.ajustes a where a.id = 'negocio'), 0), 0), 50) / 100);
+  end if;
+
+  update public.pedidos set subtotal = v_subtotal, descuento = v_descuento where id = v_pedido;
 
   return jsonb_build_object('id', v_pedido, 'numero', v_numero, 'subtotal', v_subtotal,
+                            'descuento', v_descuento,
+                            'total', greatest(v_subtotal + v_envio - v_descuento, 0),
                             'seguimiento', v_seguimiento);
 end;
 $$;
@@ -556,9 +566,13 @@ create trigger pedidos_avisar after insert on public.pedidos
 
 create table public.pasarela_config (
   id integer primary key default 1 check (id = 1),
-  proveedor text not null default 'mobbex',
+  -- Con qué pasarela se cobra: Mercado Pago (Checkout Pro) o Mobbex.
+  proveedor text not null default 'mercadopago' check (proveedor in ('mercadopago', 'mobbex')),
+  -- Mobbex: API key y access token.
   api_key text not null default '',
   access_token text not null default '',
+  -- Mercado Pago: access token (los de prueba empiezan con TEST-).
+  mp_access_token text not null default '',
   -- En modo prueba se cobra con tarjetas de prueba y no se mueve plata.
   prueba boolean not null default true,
   -- Si la tienda ofrece pagar con tarjeta.
@@ -569,7 +583,7 @@ insert into public.pasarela_config default values;
 alter table public.pasarela_config enable row level security;
 revoke all on public.pasarela_config from anon, authenticated;
 
--- Para la tienda: si se puede pagar con tarjeta.
+-- Para la tienda: si se puede pagar con tarjeta y con qué pasarela.
 create or replace function public.pasarela_publica()
 returns jsonb
 language sql
@@ -577,12 +591,13 @@ stable
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object('activa', activa, 'prueba', prueba) from public.pasarela_config where id = 1;
+  select jsonb_build_object('activa', activa, 'prueba', prueba, 'proveedor', proveedor)
+  from public.pasarela_config where id = 1;
 $$;
 revoke all on function public.pasarela_publica() from public;
 grant execute on function public.pasarela_publica() to anon, authenticated;
 
--- Para el panel: cómo está configurada, sin devolver la clave ni el token.
+-- Para el panel: cómo está configurada, sin devolver las claves.
 create or replace function public.pasarela_panel()
 returns jsonb
 language plpgsql
@@ -597,15 +612,17 @@ begin
   return (
     select jsonb_build_object(
       'proveedor', proveedor, 'activa', activa, 'prueba', prueba,
-      'conectada', api_key <> '' and access_token <> '',
-      'termina', right(api_key, 4), 'actualizado', actualizado)
+      'mobbex', jsonb_build_object('conectada', api_key <> '' and access_token <> '', 'termina', right(api_key, 4)),
+      'mercadopago', jsonb_build_object('conectada', mp_access_token <> '', 'termina', right(mp_access_token, 4),
+                                        'deprueba', mp_access_token like 'TEST-%'),
+      'actualizado', actualizado)
     from public.pasarela_config where id = 1);
 end;
 $$;
 revoke all on function public.pasarela_panel() from public;
 grant execute on function public.pasarela_panel() to authenticated;
 
--- El panel guarda la configuración. La clave y el token solo se cambian si vienen escritos.
+-- El panel guarda la configuración. Las claves solo se cambian si vienen escritas.
 create or replace function public.guardar_pasarela(datos jsonb)
 returns jsonb
 language plpgsql
@@ -617,8 +634,10 @@ begin
     raise exception 'sin_permiso' using errcode = '42501';
   end if;
   update public.pasarela_config set
+    proveedor = case when datos ->> 'proveedor' in ('mercadopago', 'mobbex') then datos ->> 'proveedor' else proveedor end,
     api_key = coalesce(nullif(btrim(datos ->> 'api_key'), ''), api_key),
     access_token = coalesce(nullif(btrim(datos ->> 'access_token'), ''), access_token),
+    mp_access_token = coalesce(nullif(btrim(datos ->> 'mp_access_token'), ''), mp_access_token),
     prueba = coalesce((datos ->> 'prueba')::boolean, prueba),
     activa = coalesce((datos ->> 'activa')::boolean, activa),
     actualizado = now()

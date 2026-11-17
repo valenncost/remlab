@@ -184,6 +184,13 @@ function DatosDelNegocio({ datos, alGuardar }: { datos: DatosAjustes; alGuardar:
       mediosDePago: n.mediosDePago
         .map((m) => ({ nombre: m.nombre.trim(), ...(m.nota?.trim() ? { nota: m.nota.trim() } : {}) }))
         .filter((m) => m.nombre),
+      transferencia: {
+        descuento: n.transferencia.descuento,
+        alias: n.transferencia.alias.trim(),
+        cbu: n.transferencia.cbu.replace(/\s/g, ""),
+        titular: n.transferencia.titular.trim(),
+        banco: n.transferencia.banco.trim(),
+      },
       personalizados: {
         hacen,
         cotizanPor: renglones(b.cotizanPor),
@@ -376,6 +383,66 @@ function DatosDelNegocio({ datos, alGuardar }: { datos: DatosAjustes; alGuardar:
           >
             Agregar un medio de pago
           </button>
+          <div className="mt-6 border-t border-linea pt-5">
+            <p className="font-semibold">Transferencia</p>
+            <p className="mt-0.5 text-[0.9375rem] text-tinta-2">
+              El cliente ve estos datos al hacer el pedido, con botones para copiarlos. El descuento lo calcula la base,
+              sobre las piezas (no sobre el envío).
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Campo etiqueta="Descuento por transferencia (%)" ayuda="0 si no hay descuento.">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={50}
+                  value={String(n.transferencia.descuento)}
+                  onChange={(e) =>
+                    poner({
+                      transferencia: {
+                        ...n.transferencia,
+                        descuento: Math.min(50, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                      },
+                    })
+                  }
+                  className={campo}
+                />
+              </Campo>
+              <Campo etiqueta="Alias">
+                <input
+                  value={n.transferencia.alias}
+                  maxLength={40}
+                  onChange={(e) => poner({ transferencia: { ...n.transferencia, alias: e.target.value } })}
+                  className={campo}
+                />
+              </Campo>
+              <Campo etiqueta="CBU o CVU">
+                <input
+                  value={n.transferencia.cbu}
+                  inputMode="numeric"
+                  maxLength={30}
+                  onChange={(e) => poner({ transferencia: { ...n.transferencia, cbu: e.target.value } })}
+                  className={campo}
+                />
+              </Campo>
+              <Campo etiqueta="Titular de la cuenta">
+                <input
+                  value={n.transferencia.titular}
+                  maxLength={80}
+                  onChange={(e) => poner({ transferencia: { ...n.transferencia, titular: e.target.value } })}
+                  className={campo}
+                />
+              </Campo>
+              <Campo etiqueta="Banco o billetera" opcional>
+                <input
+                  value={n.transferencia.banco}
+                  maxLength={60}
+                  onChange={(e) => poner({ transferencia: { ...n.transferencia, banco: e.target.value } })}
+                  className={campo}
+                />
+              </Campo>
+            </div>
+          </div>
           <Campo etiqueta="Cambios y devoluciones" className="mt-5">
             <textarea rows={2} maxLength={400} {...texto("cambios")} className={`${campo} resize-y`} />
           </Campo>

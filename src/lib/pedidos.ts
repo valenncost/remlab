@@ -22,7 +22,9 @@ export const guardaPedidos = hayConexion;
  * Guarda el pedido y devuelve su número. Los precios los pone la base, no el navegador.
  * Tira error si la base no está conectada, no responde o rechaza el pedido.
  */
-export async function guardarPedido(pedido: PedidoNuevo): Promise<{ numero: number; seguimiento?: string }> {
+export async function guardarPedido(
+  pedido: PedidoNuevo,
+): Promise<{ numero: number; seguimiento?: string; total?: number }> {
   if (!hayConexion) throw new Error("Sin base de datos conectada");
 
   const respuesta = await fetch(`${conexion.url}/rest/v1/rpc/crear_pedido`, {
@@ -51,9 +53,9 @@ export async function guardarPedido(pedido: PedidoNuevo): Promise<{ numero: numb
     const detalle = await respuesta.text().catch(() => "");
     throw new Error(`No se pudo guardar el pedido (${respuesta.status}): ${detalle.slice(0, 200)}`);
   }
-  const datos = (await respuesta.json()) as { numero?: number; seguimiento?: string };
+  const datos = (await respuesta.json()) as { numero?: number; seguimiento?: string; total?: number };
   if (typeof datos?.numero !== "number") throw new Error("La base no devolvió el número del pedido");
-  return { numero: datos.numero, seguimiento: datos.seguimiento };
+  return { numero: datos.numero, seguimiento: datos.seguimiento, total: datos.total };
 }
 
 const cabeceras = {
@@ -89,6 +91,7 @@ async function funcionPagos<T>(cuerpo: object): Promise<T> {
 export interface EstadoPasarela {
   activa: boolean;
   prueba: boolean;
+  proveedor: "mercadopago" | "mobbex";
 }
 
 export function leerPasarela(): Promise<EstadoPasarela | null> {

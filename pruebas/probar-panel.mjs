@@ -394,6 +394,10 @@ try {
   await panel.getByLabel("Frase").waitFor();
   await panel.getByLabel("Frase").fill("Tus ideas en otra dimensión, hoy");
   await panel.getByLabel("Dirección exacta del retiro (privada)").fill("Calle de Prueba 123");
+  await panel.getByLabel("Descuento por transferencia (%)").fill("10");
+  await panel.getByLabel("Alias").fill("remlab.prueba");
+  await panel.getByLabel("CBU o CVU").fill("0000003100000000000001");
+  await panel.getByLabel("Titular de la cuenta").fill("REMLAB Prueba");
   await foto(panel, "13-ajustes", true);
   await panel.getByRole("button", { name: "Guardar cambios" }).click();
   await panel.getByText("Ajustes guardados.").waitFor({ timeout: 8000 });
@@ -431,18 +435,40 @@ try {
   const listo = decodeURIComponent(await panel.getByRole("link", { name: "Avisar que está listo" }).getAttribute("href"));
   ok("aviso de retiro con la dirección privada", listo.includes("listo para retirar") && listo.includes("Calle de Prueba 123"), listo);
 
+  console.log("Transferencia con descuento");
+  await tienda.goto(origen + "/producto/mandarina", { waitUntil: "networkidle" });
+  await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
+  await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
+  await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
+  ok("sin tarjeta: transferencia y otro medio", (await tienda.locator("label", { hasText: "Otro medio de pago" }).count()) === 1 && (await tienda.locator("label", { hasText: "Tarjeta de crédito" }).count()) === 0);
+  await tienda.locator("label", { hasText: "10% de descuento" }).click();
+  ok("descuento en el resumen", (await tienda.getByText("−$1.499").count()) === 1 && (await tienda.getByText("$13.491").count()) >= 1);
+  await tienda.getByLabel("Tu nombre").fill("Pedro Gil");
+  await tienda.getByLabel("Tu WhatsApp").fill("291 555 0404");
+  await foto(tienda, "15b-carrito-transferencia", true);
+  await tienda.getByRole("button", { name: "Hacer el pedido · $13.491" }).click();
+  await tienda.getByText(/Recibimos tu pedido #\d+/).waitFor({ timeout: 10000 });
+  ok("datos para transferir con el total de la base", (await tienda.getByText("Transferí $13.491").count()) === 1 && (await tienda.getByText("remlab.prueba").count()) === 1);
+  const comprobante = decodeURIComponent(await tienda.getByRole("link", { name: "Mandar el comprobante" }).getAttribute("href"));
+  ok("mensaje del comprobante", comprobante.includes("$13.491") && comprobante.includes("transferencia"), comprobante);
+  await foto(tienda, "15c-transferir", true);
+  await tienda.getByRole("link", { name: "Ver el estado del pedido" }).click();
+  await tienda.getByRole("heading", { name: "Recibimos tu pedido" }).waitFor({ timeout: 8000 });
+  ok("la página del pedido muestra los datos para transferir", (await tienda.getByText("remlab.prueba").filter({ visible: true }).count()) === 1 && (await tienda.getByText("Descuento", { exact: true }).filter({ visible: true }).count()) === 1, `alias ${await tienda.getByText("remlab.prueba").count()} · descuento ${await tienda.getByText("Descuento").allTextContents()}`);
+  await foto(tienda, "15d-pedido-transferencia", true);
+
   console.log("Pago con tarjeta y envío");
   await ir(panel, "/panel/ajustes");
-  await panel.getByRole("heading", { name: "Cobrar con tarjeta (Mobbex)" }).waitFor({ timeout: 8000 });
-  await panel.getByRole("switch", { name: "Cobrar con tarjeta en la tienda" }).click();
+  await panel.getByRole("heading", { name: "Cobrar en línea" }).waitFor({ timeout: 8000 });
+  ok("Mercado Pago elegida por defecto", await panel.getByRole("radio", { name: /Mercado Pago/ }).isChecked());
+  await panel.getByRole("switch", { name: "Cobrar en línea en la tienda" }).click();
   await panel.getByRole("switch", { name: "Modo prueba" }).click();
   await panel.getByRole("button", { name: "Guardar", exact: true }).click();
-  ok("pide las credenciales para cobrar de verdad", await panel.getByText("Para cobrar de verdad hacen falta").isVisible());
-  await panel.getByLabel("API key").fill("clave-de-prueba-1234");
-  await panel.getByLabel("Access token").fill("token-de-prueba");
+  ok("pide el access token de Mercado Pago", await panel.getByText("Para cobrar con Mercado Pago hace falta").isVisible());
+  await panel.getByLabel("Access token de Mercado Pago").fill("APP_USR-prueba-1234");
   await panel.getByRole("button", { name: "Guardar", exact: true }).click();
-  await panel.getByText("Listo: la tienda ya cobra con tarjeta.").waitFor({ timeout: 8000 });
-  ok("la clave no vuelve al navegador", (await panel.getByText("clave terminada en 1234").count()) === 1 && (await panel.getByLabel("Cambiar la API key").inputValue()) === "");
+  await panel.getByText("Listo: la tienda ya cobra en línea.").waitFor({ timeout: 8000 });
+  ok("la clave no vuelve al navegador", (await panel.getByText("clave terminada en 1234").count()) === 1 && (await panel.getByLabel("Cambiar el access token").inputValue()) === "");
   await panel.locator("#tarjeta").scrollIntoViewIfNeeded();
   await foto(panel, "15-ajustes-tarjeta");
 
@@ -452,10 +478,10 @@ try {
   await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
   await tienda.getByLabel("Tu nombre").fill("Julia Ortiz");
   await tienda.getByLabel("Tu WhatsApp").fill("291 555 0303");
+  ok("ofrece Mercado Pago con Rapipago y Pago Fácil", (await tienda.locator("label", { hasText: "Rapipago, Pago Fácil" }).count()) === 1);
   await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
-  ok("tarjeta: pide mail y DNI", await tienda.getByText("Escribí tu mail").isVisible());
+  ok("Mercado Pago: pide el mail y no el DNI", (await tienda.getByText("Escribí tu mail").isVisible()) && (await tienda.getByLabel("Tu DNI").count()) === 0);
   await tienda.getByLabel("Tu mail").fill("julia@ejemplo.com");
-  await tienda.getByLabel("Tu DNI").fill("30.123.456");
   await foto(tienda, "16-carrito-tarjeta", true);
   await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
   await tienda.waitForURL(/\/pedido\?c=.*status=200/, { timeout: 15000 });
@@ -468,7 +494,7 @@ try {
 
   await ir(panel, `/panel/pedidos/detalle?n=${pagado}`);
   await panel.getByRole("heading", { name: `Pedido #${pagado}` }).waitFor({ timeout: 8000 });
-  ok("panel: cobrado con tarjeta", (await panel.getByText("Tarjeta por Mobbex:").count()) === 1 && (await panel.getByRole("button", { name: "Cobrado", exact: true }).getAttribute("aria-pressed")) === "true");
+  ok("panel: cobrado con tarjeta", (await panel.getByText("Pago en línea:").count()) === 1 && (await panel.getByRole("button", { name: "Cobrado", exact: true }).getAttribute("aria-pressed")) === "true");
   for (const [boton, aviso] of [["Confirmar pedido", "confirmado"], ["Pasar a impresión", "imprimiendo"], ["Marcar como listo", "listo"]]) {
     await panel.getByRole("button", { name: boton }).click();
     await panel.getByText(`Pedido #${pagado}: ${aviso}.`).waitFor({ timeout: 8000 });
