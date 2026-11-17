@@ -396,7 +396,7 @@ try {
   await panel.getByLabel("Dirección exacta del retiro (privada)").fill("Calle de Prueba 123");
   await panel.getByLabel("Descuento por transferencia (%)").fill("10");
   await panel.getByLabel("Alias").fill("remlab.prueba");
-  await panel.getByLabel("CBU o CVU").fill("0000003100000000000001");
+  await panel.getByLabel("CBU o CVU", { exact: true }).fill("0000003100000000000001");
   await panel.getByLabel("Titular de la cuenta").fill("REMLAB Prueba");
   await foto(panel, "13-ajustes", true);
   await panel.getByRole("button", { name: "Guardar cambios" }).click();
@@ -460,7 +460,8 @@ try {
   console.log("Pago con tarjeta y envío");
   await ir(panel, "/panel/ajustes");
   await panel.getByRole("heading", { name: "Cobrar en línea" }).waitFor({ timeout: 8000 });
-  ok("Mercado Pago elegida por defecto", await panel.getByRole("radio", { name: /Mercado Pago/ }).isChecked());
+  ok("Mobbex elegida por defecto", await panel.getByRole("radio", { name: /Mobbex/ }).isChecked());
+  await panel.locator("label", { hasText: "Acredita en Mercado Pago" }).click();
   await panel.getByRole("switch", { name: "Cobrar en línea en la tienda" }).click();
   await panel.getByRole("switch", { name: "Modo prueba" }).click();
   await panel.getByRole("button", { name: "Guardar", exact: true }).click();

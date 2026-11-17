@@ -42,8 +42,10 @@ En el carrito aparece **¿Cómo pagás?** con las opciones que estén disponible
 
 Se elige en **Ajustes → Cobrar en línea**. Las dos funcionan igual para el resto de la tienda (página del pedido, avisos, envíos); se puede cambiar de una a otra cuando se quiera.
 
-- **Mercado Pago (recomendada):** la más conocida y la que más confianza da. Su página ofrece tarjetas, cuotas, Rapipago, Pago Fácil y dinero en cuenta. Comisión más alta.
-- **Mobbex:** suele cobrar menos comisión. Tarjetas, cuotas, efectivo y QR. Pide el DNI en la tienda.
+- **Mobbex (la elegida, 16/11/2026):** tarjetas, cuotas, efectivo y QR. Acredita en una cuenta bancaria o virtual (CBU/CVU) a nombre de REMLAB. Pide el DNI en la tienda.
+- **Mercado Pago:** la más conocida, con tarjetas, cuotas, Rapipago, Pago Fácil y dinero en cuenta. La plata queda en Mercado Pago y, en cuentas nuevas, a veces la retiene un tiempo. Comisión más alta. Queda disponible por si se quiere.
+
+Antes de activar el cobro real, preguntarle a la pasarela: comisión, en cuántos días acredita y a qué cuenta (suele tener que estar a nombre de REMLAB). La transferencia con descuento no pasa por ninguna pasarela: llega directo al alias o CBU de Ajustes, sin comisión.
 
 Si el cliente paga en efectivo (Rapipago, Pago Fácil), el pedido queda **pendiente** hasta que paga; cuando la pasarela lo acredita, se marca cobrado solo y llega el aviso.
 

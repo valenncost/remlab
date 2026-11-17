@@ -566,8 +566,8 @@ create trigger pedidos_avisar after insert on public.pedidos
 
 create table public.pasarela_config (
   id integer primary key default 1 check (id = 1),
-  -- Con qué pasarela se cobra: Mercado Pago (Checkout Pro) o Mobbex.
-  proveedor text not null default 'mercadopago' check (proveedor in ('mercadopago', 'mobbex')),
+  -- Con qué pasarela se cobra: Mobbex o Mercado Pago (Checkout Pro).
+  proveedor text not null default 'mobbex' check (proveedor in ('mercadopago', 'mobbex')),
   -- Mobbex: API key y access token.
   api_key text not null default '',
   access_token text not null default '',

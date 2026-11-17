@@ -18,14 +18,14 @@ interface EstadoPasarela {
 
 const PROVEEDORES: { id: Proveedor; nombre: string; detalle: string }[] = [
   {
-    id: "mercadopago",
-    nombre: "Mercado Pago",
-    detalle: "La más conocida. Tarjetas, cuotas, Rapipago, Pago Fácil y dinero en cuenta.",
-  },
-  {
     id: "mobbex",
     nombre: "Mobbex",
-    detalle: "Suele cobrar menos comisión. Tarjetas, cuotas, efectivo y QR.",
+    detalle: "Tarjetas, cuotas, efectivo y QR. Acredita en una cuenta bancaria o virtual (CBU o CVU).",
+  },
+  {
+    id: "mercadopago",
+    nombre: "Mercado Pago",
+    detalle: "La más conocida. Tarjetas, cuotas, Rapipago, Pago Fácil y dinero en cuenta. Acredita en Mercado Pago.",
   },
 ];
 
@@ -33,7 +33,7 @@ export function PagosConTarjeta() {
   const { avisar, avisarError } = useInterfaz();
   const [estado, setEstado] = useState<EstadoPasarela | null>(null);
   const [error, setError] = useState("");
-  const [proveedor, setProveedor] = useState<Proveedor>("mercadopago");
+  const [proveedor, setProveedor] = useState<Proveedor>("mobbex");
   const [activa, setActiva] = useState(false);
   const [prueba, setPrueba] = useState(true);
   const [apiKey, setApiKey] = useState("");
@@ -138,10 +138,7 @@ export function PagosConTarjeta() {
                       }}
                       className="sr-only"
                     />
-                    <span className="font-semibold">
-                      {p.nombre}
-                      {p.id === "mercadopago" && <span className="font-normal text-tinta-2"> · recomendada</span>}
-                    </span>
+                    <span className="font-semibold">{p.nombre}</span>
                     <span className="text-[0.875rem] text-tinta-2">{p.detalle}</span>
                   </label>
                 ))}
