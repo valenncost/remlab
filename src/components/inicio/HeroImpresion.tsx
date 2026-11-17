@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useSinMovimiento } from "@/lib/medios";
+import { useSinGpu, useSinMovimiento } from "@/lib/medios";
 import type { Escena, EstadoImpresion } from "./escena-impresora";
 
 const suave = (a: number, b: number, x: number) => {
@@ -32,6 +32,8 @@ export function HeroImpresion({ frase }: { frase: string }) {
 
   const [cargada, setCargada] = useState(false);
   const quieto = useSinMovimiento();
+  // Sin placa de video la escena 3D traba la página: va una foto de la impresora con el logo listo.
+  const foto = useSinGpu();
 
   useEffect(() => {
     let cancelado = false;
@@ -66,7 +68,8 @@ export function HeroImpresion({ frase }: { frase: string }) {
       });
     };
 
-    import("./escena-impresora")
+    const cargarEscena = foto ? Promise.reject(new Error("sin placa de video")) : import("./escena-impresora");
+    cargarEscena
       .then(({ crearEscena }) => {
         if (cancelado || !lienzo.current) return;
         escena.current = crearEscena({
@@ -86,7 +89,7 @@ export function HeroImpresion({ frase }: { frase: string }) {
         });
         alScroll();
       })
-      .catch(() => setCargada(true)); // Sin WebGL: queda el texto sobre el fondo.
+      .catch(() => setCargada(true)); // Sin WebGL o sin placa de video: queda la foto o el texto sobre el fondo.
 
     window.addEventListener("scroll", alScroll, { passive: true });
     window.addEventListener("resize", alScroll);
@@ -100,7 +103,7 @@ export function HeroImpresion({ frase }: { frase: string }) {
       escena.current?.destruir();
       escena.current = null;
     };
-  }, [quieto]);
+  }, [quieto, foto]);
 
   const estilo = (orden: number) => ({ "--orden": orden }) as React.CSSProperties;
 
@@ -118,6 +121,18 @@ export function HeroImpresion({ frase }: { frase: string }) {
           aria-hidden
           className="absolute inset-0 bg-[radial-gradient(60%_55%_at_78%_30%,rgb(255_255_255/0.06),transparent_70%),radial-gradient(45%_50%_at_38%_26%,rgb(229_38_43/0.1),transparent_70%)]"
         />
+        {foto && (
+          <picture>
+            <source media="(max-aspect-ratio: 85/100)" srcSet="/marca/impresora-celu.webp" />
+            <img
+              src="/marca/impresora-compu.webp"
+              alt=""
+              aria-hidden
+              decoding="async"
+              className="absolute inset-0 size-full object-cover"
+            />
+          </picture>
+        )}
         <canvas
           ref={lienzo}
           aria-hidden
@@ -130,8 +145,9 @@ export function HeroImpresion({ frase }: { frase: string }) {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-linear-to-t from-fondo via-fondo/75 to-transparent md:h-full md:w-[58%] md:bg-linear-to-r md:from-fondo/90 md:via-fondo/40"
         />
 
-        {/* Tablero de la impresión */}
+        {/* Tablero de la impresión (con la foto no hay impresión que contar) */}
         <div
+          hidden={foto}
           aria-hidden
           className="dato pointer-events-none absolute top-[calc(var(--alto-header)+0.75rem)] left-5 flex flex-col items-start gap-1.5 text-tinta-2 [text-shadow:0_0_10px_rgb(0_0_0/0.9),0_1px_2px_rgb(0_0_0/0.9)] md:top-auto md:right-10 md:bottom-10 md:left-auto md:items-end"
         >
@@ -167,7 +183,7 @@ export function HeroImpresion({ frase }: { frase: string }) {
                 Pedir una pieza a medida
               </Link>
             </div>
-            {!quieto && (
+            {!quieto && !foto && (
               <p className="dato entra mt-7 flex items-center gap-3 text-tinta-2" style={estilo(3)}>
                 <span aria-hidden className="relative block h-7 w-px overflow-hidden bg-linea">
                   <span className="absolute inset-x-0 top-0 h-3 animate-[bajar_1.8s_var(--ease-ida-vuelta)_infinite] bg-tinta" />
@@ -202,7 +218,7 @@ export function HeroImpresion({ frase }: { frase: string }) {
           >
             <h2 className="titular titular-l">Recién salido de la impresora</h2>
             <p className="mt-3 text-[1.0625rem] text-tinta-2 md:text-lg">
-              Arrastralo para girarlo. Así fabricamos cada pieza: las nuestras y la que nos pidas.
+              {foto ? "" : "Arrastralo para girarlo. "}Así fabricamos cada pieza: las nuestras y la que nos pidas.
             </p>
             <div className="mt-6 flex flex-col gap-3 xs:flex-row xs:items-center">
               <Link

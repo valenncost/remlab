@@ -50,11 +50,23 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
+/**
+ * Antes de pintar: ¿el navegador dibuja el 3D con placa de video o por software?
+ * Por software (sin placa de video, como la máquina de PageSpeed) la impresora 3D y
+ * las luces animadas traban la página varios segundos: ahí se muestra la foto de la
+ * impresora y el fondo queda quieto. Se decide una vez por visita; ?gpu=si o ?gpu=no
+ * lo fuerza para probar.
+ */
+const DETECTAR_GPU = `(function(){try{var k="remlab-gpu",q=location.search.match(/[?&]gpu=(si|no)/),v=q?q[1]:sessionStorage.getItem(k);if(!v){var c=document.createElement("canvas"),g=c.getContext("webgl"),s="";if(g){var e=g.getExtension("WEBGL_debug_renderer_info");s=String(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER));var l=g.getExtension("WEBGL_lose_context");if(l)l.loseContext()}v=!g||/swiftshader|llvmpipe|softpipe|software|basic render/i.test(s)?"no":"si"}sessionStorage.setItem(k,v);if(v==="no")document.documentElement.dataset.gpu="no"}catch(e){}})()`;
+
 // El marco de la tienda (header, fondo animado, pie) está en (tienda)/layout.tsx;
 // el del panel, en panel/layout.tsx. Acá solo va lo que comparten.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-AR" className={`${archivo.variable} ${martian.variable}`}>
+    <html lang="es-AR" className={`${archivo.variable} ${martian.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: DETECTAR_GPU }} />
+      </head>
       <body className="flex min-h-svh flex-col">{children}</body>
     </html>
   );

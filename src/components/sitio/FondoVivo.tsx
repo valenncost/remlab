@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useSinMovimiento } from "@/lib/medios";
+import { useSinGpu, useSinMovimiento } from "@/lib/medios";
 import { crearFondo } from "./fondo-vivo";
 
 /**
@@ -14,7 +14,10 @@ export function FondoVivo() {
   const contenedor = useRef<HTMLDivElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const brillo = useRef<HTMLDivElement>(null);
-  const quieto = useSinMovimiento();
+  // Sin placa de video el fondo queda dibujado una vez, quieto.
+  const sinMovimiento = useSinMovimiento();
+  const sinGpu = useSinGpu();
+  const quieto = sinMovimiento || sinGpu;
 
   useEffect(() => {
     if (!contenedor.current || !lienzo.current || !brillo.current) return;

@@ -18,3 +18,17 @@ export function useSinMovimiento(): boolean {
     () => false,
   );
 }
+
+const sinGpu = () => document.documentElement.dataset.gpu === "no";
+
+/**
+ * `true` si el navegador dibuja por software (sin placa de video). Lo decide un script
+ * del layout antes de pintar (ver DETECTAR_GPU en src/app/layout.tsx).
+ */
+export function useSinGpu(): boolean {
+  return useSyncExternalStore(
+    () => () => {},
+    sinGpu,
+    () => false,
+  );
+}

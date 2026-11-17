@@ -278,6 +278,21 @@ select {
   background: linear-gradient(90deg, var(--color-rojo-vivo), transparent 12rem);
 }
 
+/* Sin placa de video (ver DETECTAR_GPU en layout.tsx): luces y destellos quietos. */
+html[data-gpu="no"] .fondo-luz {
+  animation: none;
+}
+
+html[data-gpu="no"] .fondo-brillo {
+  display: none;
+}
+
+html[data-gpu="no"] .divisor::after {
+  animation: none;
+  transform: none;
+  background: linear-gradient(90deg, var(--color-rojo-vivo), transparent 12rem);
+}
+
 /* Separador entre secciones: una línea por la que pasa un destello rojo,
    como el pico de la impresora recorriendo una capa. */
 .divisor {
