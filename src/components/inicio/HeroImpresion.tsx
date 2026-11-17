@@ -121,18 +121,18 @@ export function HeroImpresion({ frase }: { frase: string }) {
           aria-hidden
           className="absolute inset-0 bg-[radial-gradient(60%_55%_at_78%_30%,rgb(255_255_255/0.06),transparent_70%),radial-gradient(45%_50%_at_38%_26%,rgb(229_38_43/0.1),transparent_70%)]"
         />
-        {foto && (
-          <picture>
-            <source media="(max-aspect-ratio: 85/100)" srcSet="/marca/impresora-celu.webp" />
-            <img
-              src="/marca/impresora-compu.webp"
-              alt=""
-              aria-hidden
-              decoding="async"
-              className="absolute inset-0 size-full object-cover"
-            />
-          </picture>
-        )}
+        {/* La foto va siempre en el HTML y la muestra el CSS cuando el script del layout marcó
+            html[data-gpu=no]: así se pide apenas carga la página, sin esperar al JavaScript. */}
+        <picture>
+          <source media="(max-aspect-ratio: 85/100)" srcSet="/marca/impresora-celu.webp" />
+          <img
+            src="/marca/impresora-compu.webp"
+            alt=""
+            aria-hidden
+            decoding="async"
+            className="absolute inset-0 hidden size-full object-cover [[data-gpu=no]_&]:block"
+          />
+        </picture>
         <canvas
           ref={lienzo}
           aria-hidden
