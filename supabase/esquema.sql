@@ -145,7 +145,7 @@ create table public.pedidos (
   actualizado timestamptz not null default now(),
   origen text not null default 'web' check (origen in ('web', 'manual')),
   estado text not null default 'nuevo'
-    check (estado in ('nuevo', 'confirmado', 'en-produccion', 'listo', 'entregado', 'cancelado')),
+    check (estado in ('nuevo', 'confirmado', 'en-produccion', 'listo', 'enviado', 'entregado', 'cancelado')),
   pago text not null default 'pendiente' check (pago in ('pendiente', 'pagado')),
   medio_pago text not null default '',
   entrega text not null check (entrega in ('envio', 'retiro')),
@@ -158,7 +158,18 @@ create table public.pedidos (
   subtotal integer not null default 0 check (subtotal >= 0),
   costo_envio integer not null default 0 check (costo_envio >= 0),
   descuento integer not null default 0 check (descuento >= 0),
-  total integer generated always as (greatest(subtotal + costo_envio - descuento, 0)) stored
+  total integer generated always as (greatest(subtotal + costo_envio - descuento, 0)) stored,
+  -- Código para la página pública del pedido (/pedido?c=...).
+  seguimiento uuid not null default gen_random_uuid() unique,
+  email text not null default '',
+  -- Pago con tarjeta: último estado que informó la pasarela y su número de operación.
+  pasarela_estado text not null default '',
+  pasarela_operacion text not null default '',
+  -- Envío: empresa, código y link de seguimiento, y cuándo salió.
+  envio_empresa text not null default '',
+  envio_codigo text not null default '',
+  envio_link text not null default '',
+  despachado timestamptz
 );
 
 alter sequence public.pedidos_numero owned by public.pedidos.numero;
@@ -253,6 +264,11 @@ declare
   v_entrega text := coalesce(datos ->> 'entrega', '');
   v_direccion text := left(btrim(coalesce(datos ->> 'direccion', '')), 300);
   v_nota text := left(btrim(coalesce(datos ->> 'nota', '')), 600);
+  v_email text := left(lower(btrim(coalesce(datos ->> 'email', ''))), 120);
+  -- Desde la tienda solo se aceptan los medios que ofrece el carrito.
+  v_medio text := case when coalesce(datos ->> 'medio_pago', '') in ('Tarjeta', 'Transferencia', 'Efectivo')
+                       then datos ->> 'medio_pago' else '' end;
+  v_seguimiento uuid;
   v_items jsonb := datos -> 'items';
   v_item jsonb;
   v_prod public.productos%rowtype;
@@ -305,10 +321,10 @@ begin
   end if;
 
   insert into public.pedidos (origen, entrega, cliente_id, nombre, telefono, direccion,
-                              nota_cliente, costo_envio, descuento)
+                              nota_cliente, costo_envio, descuento, email, medio_pago)
   values (case when v_admin then 'manual' else 'web' end, v_entrega, v_cliente, v_nombre,
-          left(v_telefono, 40), v_direccion, v_nota, v_envio, v_descuento)
-  returning id, numero into v_pedido, v_numero;
+          left(v_telefono, 40), v_direccion, v_nota, v_envio, v_descuento, v_email, v_medio)
+  returning id, numero, seguimiento into v_pedido, v_numero, v_seguimiento;
 
   for v_item in select * from jsonb_array_elements(v_items) loop
     select * into v_prod from public.productos p where p.slug = v_item ->> 'slug';
@@ -356,7 +372,8 @@ begin
 
   update public.pedidos set subtotal = v_subtotal where id = v_pedido;
 
-  return jsonb_build_object('id', v_pedido, 'numero', v_numero, 'subtotal', v_subtotal);
+  return jsonb_build_object('id', v_pedido, 'numero', v_numero, 'subtotal', v_subtotal,
+                            'seguimiento', v_seguimiento);
 end;
 $$;
 
@@ -526,6 +543,115 @@ revoke all on function privado.avisar_pedido_nuevo() from public;
 create trigger pedidos_avisar after insert on public.pedidos
   for each row when (new.origen = 'web')
   execute function privado.avisar_pedido_nuevo();
+
+-- ---------------------------------------------------------------------
+-- Pagos con tarjeta (Mobbex) y seguimiento del pedido
+--
+-- · Cada pedido tiene un código de seguimiento (uuid) para la página pública
+--   /pedido?c=<código>, donde el cliente ve el estado, el pago y el envío.
+-- · Los datos de la pasarela (clave y token de Mobbex) viven en
+--   pasarela_config: los escribe el panel con guardar_pasarela() y solo los lee
+--   el servidor (la función "pagos" de Supabase). Nunca vuelven al navegador.
+-- ---------------------------------------------------------------------
+
+create table public.pasarela_config (
+  id integer primary key default 1 check (id = 1),
+  proveedor text not null default 'mobbex',
+  api_key text not null default '',
+  access_token text not null default '',
+  -- En modo prueba se cobra con tarjetas de prueba y no se mueve plata.
+  prueba boolean not null default true,
+  -- Si la tienda ofrece pagar con tarjeta.
+  activa boolean not null default false,
+  actualizado timestamptz not null default now()
+);
+insert into public.pasarela_config default values;
+alter table public.pasarela_config enable row level security;
+revoke all on public.pasarela_config from anon, authenticated;
+
+-- Para la tienda: si se puede pagar con tarjeta.
+create or replace function public.pasarela_publica()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object('activa', activa, 'prueba', prueba) from public.pasarela_config where id = 1;
+$$;
+revoke all on function public.pasarela_publica() from public;
+grant execute on function public.pasarela_publica() to anon, authenticated;
+
+-- Para el panel: cómo está configurada, sin devolver la clave ni el token.
+create or replace function public.pasarela_panel()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not privado.es_admin() then
+    raise exception 'sin_permiso' using errcode = '42501';
+  end if;
+  return (
+    select jsonb_build_object(
+      'proveedor', proveedor, 'activa', activa, 'prueba', prueba,
+      'conectada', api_key <> '' and access_token <> '',
+      'termina', right(api_key, 4), 'actualizado', actualizado)
+    from public.pasarela_config where id = 1);
+end;
+$$;
+revoke all on function public.pasarela_panel() from public;
+grant execute on function public.pasarela_panel() to authenticated;
+
+-- El panel guarda la configuración. La clave y el token solo se cambian si vienen escritos.
+create or replace function public.guardar_pasarela(datos jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not privado.es_admin() then
+    raise exception 'sin_permiso' using errcode = '42501';
+  end if;
+  update public.pasarela_config set
+    api_key = coalesce(nullif(btrim(datos ->> 'api_key'), ''), api_key),
+    access_token = coalesce(nullif(btrim(datos ->> 'access_token'), ''), access_token),
+    prueba = coalesce((datos ->> 'prueba')::boolean, prueba),
+    activa = coalesce((datos ->> 'activa')::boolean, activa),
+    actualizado = now()
+  where id = 1;
+  return public.pasarela_panel();
+end;
+$$;
+revoke all on function public.guardar_pasarela(jsonb) from public;
+grant execute on function public.guardar_pasarela(jsonb) to authenticated;
+
+-- Página pública del pedido: solo con su código, y solo lo que el cliente necesita ver.
+create or replace function public.ver_pedido(codigo uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'numero', p.numero, 'creado', p.creado, 'estado', p.estado, 'pago', p.pago,
+    'medio_pago', p.medio_pago, 'entrega', p.entrega, 'nombre', split_part(p.nombre, ' ', 1),
+    'subtotal', p.subtotal, 'costo_envio', p.costo_envio, 'descuento', p.descuento, 'total', p.total,
+    'envio_empresa', p.envio_empresa, 'envio_codigo', p.envio_codigo, 'envio_link', p.envio_link,
+    'despachado', p.despachado,
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object('nombre', i.nombre, 'variante', i.variante, 'precio', i.precio,
+                                          'cantidad', i.cantidad, 'foto', i.foto) order by i.orden)
+      from public.pedido_items i where i.pedido_id = p.id), '[]'::jsonb))
+  from public.pedidos p
+  where p.seguimiento = codigo;
+$$;
+revoke all on function public.ver_pedido(uuid) from public;
+grant execute on function public.ver_pedido(uuid) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- Después de correr esto: cargar los mails que entran al panel.

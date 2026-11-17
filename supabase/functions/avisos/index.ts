@@ -144,6 +144,25 @@ Deno.serve(async (req) => {
         return responder(resultado);
       }
 
+      // La función "pagos" avisa que entró un pago con tarjeta.
+      case "pago": {
+        const { secreto } = await leerConfig();
+        if (req.headers.get("x-secreto") !== secreto) return responder({ error: "No autorizado" }, 401);
+        const { data: pedido, error } = await base
+          .from("pedidos")
+          .select("numero,nombre,total")
+          .eq("id", datos.pedido_id ?? "")
+          .single();
+        if (error || !pedido) return responder({ error: "No existe el pedido" }, 404);
+        const resultado = await mandar({
+          titulo: `Pago aprobado #${pedido.numero}`,
+          texto: `${pedido.nombre} pagó ${pesos(pedido.total)} con tarjeta.`,
+          url: `/panel/pedidos/detalle?n=${pedido.numero}`,
+          etiqueta: `pago-${pedido.numero}`,
+        });
+        return responder(resultado);
+      }
+
       // Aviso de prueba, desde Ajustes del panel: solo a los aparatos de quien lo pide.
       case "prueba": {
         const email = await usuarioDelPanel(req);

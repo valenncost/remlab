@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Cantidad } from "@/components/producto/Cantidad";
 import { IconoBasura, IconoTilde } from "@/components/sitio/Iconos";
 import { useTienda } from "@/components/sitio/ProveedorTienda";
@@ -26,7 +26,7 @@ import {
 } from "@/lib/catalogo";
 import { precio } from "@/lib/formato";
 import { guardarPedidoAPagar, usePagoDeMuestra } from "@/lib/pago-muestra";
-import { guardaPedidos, guardarPedido } from "@/lib/pedidos";
+import { abrirPago, guardaPedidos, guardarPedido, leerPasarela, type EstadoPasarela } from "@/lib/pedidos";
 import { linkWhatsApp, mensajePedido, type Entrega } from "@/lib/whatsapp";
 
 const campo =
@@ -39,9 +39,17 @@ interface Hecho {
   numero?: number;
   mensaje: string;
   entrega: Entrega;
+  /** Código de la página pública del pedido (/pedido?c=...). */
+  seguimiento?: string;
 }
 
 type FormaDePago = "tarjeta" | "transferencia" | "efectivo";
+
+const MEDIO: Record<FormaDePago, string> = {
+  tarjeta: "Tarjeta",
+  transferencia: "Transferencia",
+  efectivo: "Efectivo",
+};
 
 export function Carrito() {
   const id = useId();
@@ -58,11 +66,28 @@ export function Carrito() {
     eleccionPago === "efectivo" && entrega !== "retiro"
       ? "tarjeta"
       : eleccionPago;
-  const pagaConTarjeta = muestra && guardaPedidos && formaDePago === "tarjeta";
+  // Pasarela de pagos real (Mobbex). En modo prueba solo se ofrece entrando con ?demo,
+  // para que nadie de afuera "pague" con una tarjeta de prueba.
+  const [pasarela, setPasarela] = useState<EstadoPasarela | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    leerPasarela().then((p) => vigente && setPasarela(p));
+    return () => {
+      vigente = false;
+    };
+  }, []);
+  const tarjetaReal = guardaPedidos && !!pasarela?.activa && (!pasarela.prueba || muestra);
+  const preguntaPago = tarjetaReal || (muestra && guardaPedidos);
+  const pagaConTarjeta = preguntaPago && formaDePago === "tarjeta";
+  const conPasarela = pagaConTarjeta && tarjetaReal;
   const [errores, setErrores] = useState<{
     nombre?: string;
     telefono?: string;
+    email?: string;
+    dni?: string;
   }>({});
+  /** El pedido se guardó pero no se pudo abrir el pago. */
+  const [faltaPagar, setFaltaPagar] = useState<{ mensaje: string; seguimiento?: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [hecho, setHecho] = useState<Hecho | null>(null);
 
@@ -138,9 +163,15 @@ export function Carrito() {
           >
             Enviar el pedido por WhatsApp
           </a>
-          <Link href="/catalogo" className="boton boton-linea">
-            Seguir mirando
-          </Link>
+          {hecho.seguimiento ? (
+            <Link href={`/pedido?c=${hecho.seguimiento}`} className="boton boton-linea">
+              Ver el estado del pedido
+            </Link>
+          ) : (
+            <Link href="/catalogo" className="boton boton-linea">
+              Seguir mirando
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -189,11 +220,49 @@ export function Carrito() {
       faltan.telefono =
         "Escribí tu número de WhatsApp con el código de área, por ejemplo 291 471 2174.";
     }
+    const email = leer("email").toLowerCase();
+    const dni = leer("dni").replace(/\D/g, "");
+    if (conPasarela) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        faltan.email = "Escribí tu mail: ahí te llega el comprobante del pago.";
+      if (dni.length < 7 || dni.length > 9)
+        faltan.dni = "Escribí tu DNI, sin puntos. Lo pide el banco para pagar con tarjeta.";
+    }
     setErrores(faltan);
-    if (faltan.nombre || faltan.telefono) {
-      document
-        .getElementById(`${id}-${faltan.nombre ? "nombre" : "telefono"}`)
-        ?.focus();
+    const primero = (["nombre", "telefono", "email", "dni"] as const).find((c) => faltan[c]);
+    if (primero) {
+      document.getElementById(`${id}-${primero}`)?.focus();
+      return;
+    }
+
+    if (conPasarela) {
+      // Pago con tarjeta: se guarda el pedido (los precios los pone la base) y se abre Mobbex.
+      setEnviando(true);
+      setFaltaPagar(null);
+      let seguimiento: string | undefined;
+      try {
+        ({ seguimiento } = await guardarPedido({
+          nombre,
+          telefono,
+          entrega,
+          direccion,
+          nota,
+          lineas,
+          medioPago: MEDIO.tarjeta,
+          email,
+        }));
+        if (!seguimiento) throw new Error("No se pudo abrir el pago. Probá de nuevo en un rato.");
+        const pago = await abrirPago({ seguimiento, email, dni });
+        vaciar();
+        if (pago.url) window.location.assign(pago.url);
+        else router.push(`/pedido?c=${seguimiento}`);
+      } catch (error) {
+        setEnviando(false);
+        setFaltaPagar({
+          mensaje: error instanceof Error ? error.message : "No se pudo abrir el pago. Probá de nuevo en un rato.",
+          seguimiento,
+        });
+      }
       return;
     }
 
@@ -241,14 +310,16 @@ export function Carrito() {
 
     setEnviando(true);
     let numero: number | undefined;
+    let seguimiento: string | undefined;
     try {
-      ({ numero } = await guardarPedido({
+      ({ numero, seguimiento } = await guardarPedido({
         nombre,
         telefono,
         entrega,
         direccion,
         nota,
         lineas,
+        medioPago: preguntaPago ? MEDIO[formaDePago] : undefined,
       }));
     } catch (error) {
       // Si no se pudo guardar, el pedido igual sale por WhatsApp con todo el detalle.
@@ -261,7 +332,7 @@ export function Carrito() {
       direccion,
       nota,
     });
-    setHecho({ numero, mensaje, entrega });
+    setHecho({ numero, mensaje, entrega, seguimiento });
     setEnviando(false);
     if (numero) {
       vaciar();
@@ -421,7 +492,7 @@ export function Carrito() {
             )}
           </fieldset>
 
-          {muestra && guardaPedidos && (
+          {preguntaPago && (
             <fieldset className="mt-6 border-t border-linea pt-5">
               <legend className="text-[0.9375rem] font-semibold">
                 ¿Cómo pagás?
@@ -514,6 +585,59 @@ export function Carrito() {
                   </p>
                 )}
               </div>
+              {conPasarela && (
+                <>
+                  <div>
+                    <label htmlFor={`${id}-email`} className={etiqueta}>
+                      Tu mail
+                    </label>
+                    <input
+                      id={`${id}-email`}
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      maxLength={120}
+                      aria-invalid={errores.email ? true : undefined}
+                      aria-describedby={`${id}-email-${errores.email ? "error" : "ayuda"}`}
+                      onChange={() => errores.email && setErrores((e) => ({ ...e, email: undefined }))}
+                      className={campo}
+                    />
+                    {errores.email ? (
+                      <p id={`${id}-email-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
+                        {errores.email}
+                      </p>
+                    ) : (
+                      <p id={`${id}-email-ayuda`} className="mt-1.5 text-[0.875rem] text-tinta-2">
+                        Ahí te llega el comprobante del pago.
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor={`${id}-dni`} className={etiqueta}>
+                      Tu DNI
+                    </label>
+                    <input
+                      id={`${id}-dni`}
+                      name="dni"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={12}
+                      placeholder="30123456"
+                      aria-invalid={errores.dni ? true : undefined}
+                      aria-describedby={errores.dni ? `${id}-dni-error` : undefined}
+                      onChange={() => errores.dni && setErrores((e) => ({ ...e, dni: undefined }))}
+                      className={campo}
+                    />
+                    {errores.dni && (
+                      <p id={`${id}-dni-error`} role="alert" className="mt-1.5 text-[0.875rem] text-rojo-vivo">
+                        {errores.dni}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
               {entrega === "envio" && (
                 <div>
                   <label htmlFor={`${id}-direccion`} className={etiqueta}>
@@ -578,6 +702,23 @@ export function Carrito() {
           )}
         </form>
 
+        {faltaPagar && (
+          <div role="alert" className="mt-4 rounded-lg p-4 text-[0.9375rem] shadow-[inset_0_0_0_1.5px_var(--color-linea)]">
+            <p className="font-semibold">No se pudo abrir el pago.</p>
+            <p className="mt-1 text-tinta-2">
+              {faltaPagar.mensaje}
+              {faltaPagar.seguimiento
+                ? " Tu pedido quedó guardado: podés pagarlo desde su página o elegir otra forma de pago."
+                : ""}
+            </p>
+            {faltaPagar.seguimiento && (
+              <Link href={`/pedido?c=${faltaPagar.seguimiento}`} className="boton boton-linea boton-chico mt-3">
+                Ver el pedido
+              </Link>
+            )}
+          </div>
+        )}
+
         {hecho && !hecho.numero && (
           <div
             role="alert"
@@ -601,8 +742,13 @@ export function Carrito() {
         )}
 
         <p className="mt-4 text-[0.875rem] text-tinta-2">
-          {muestra && guardaPedidos ? (
-            pagaConTarjeta ? (
+          {preguntaPago ? (
+            conPasarela ? (
+              <>
+                Pagás en Mobbex, la plataforma de pagos, y volvés acá con el pedido confirmado.
+                {pasarela?.prueba && " Modo prueba: usá una tarjeta de prueba de Mobbex."}
+              </>
+            ) : pagaConTarjeta ? (
               "En el paso siguiente cargás la tarjeta."
             ) : (
               "Guardamos tu pedido y te pasamos los datos para pagar por WhatsApp."

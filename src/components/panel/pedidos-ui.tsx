@@ -7,6 +7,7 @@ const TONO_ESTADO: Record<EstadoPedido, Tono> = {
   confirmado: "neutro",
   "en-produccion": "aviso",
   listo: "claro",
+  enviado: "neutro",
   entregado: "ok",
   cancelado: "apagado",
 };

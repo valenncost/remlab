@@ -20,6 +20,7 @@ const VISTAS: { id: string; nombre: string; pasa: (p: Pedido) => boolean }[] = [
     pasa: (p) => p.estado === "confirmado" || p.estado === "en-produccion",
   },
   { id: "listo", nombre: "Listos", pasa: (p) => p.estado === "listo" },
+  { id: "enviado", nombre: "En camino", pasa: (p) => p.estado === "enviado" },
   { id: "sin-cobrar", nombre: "Sin cobrar", pasa: (p) => p.pago === "pendiente" && p.estado !== "cancelado" },
   { id: "entregado", nombre: "Entregados", pasa: (p) => p.estado === "entregado" },
   { id: "cancelado", nombre: "Cancelados", pasa: (p) => p.estado === "cancelado" },

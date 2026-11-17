@@ -1,6 +1,6 @@
 // Tipos y textos de pedidos y clientes, tal como los guarda la base.
 
-export type EstadoPedido = "nuevo" | "confirmado" | "en-produccion" | "listo" | "entregado" | "cancelado";
+export type EstadoPedido = "nuevo" | "confirmado" | "en-produccion" | "listo" | "enviado" | "entregado" | "cancelado";
 export type EstadoPago = "pendiente" | "pagado";
 export type EntregaPedido = "envio" | "retiro";
 
@@ -24,6 +24,16 @@ export interface Pedido {
   costo_envio: number;
   descuento: number;
   total: number;
+  /** Código de la página pública del pedido (/pedido?c=...). */
+  seguimiento: string;
+  email: string;
+  /** Pago con tarjeta: último estado que informó la pasarela y su número de operación. */
+  pasarela_estado: string;
+  pasarela_operacion: string;
+  envio_empresa: string;
+  envio_codigo: string;
+  envio_link: string;
+  despachado: string | null;
 }
 
 export interface PedidoItem {
@@ -57,7 +67,7 @@ export interface Cliente {
 }
 
 export const COLUMNAS_PEDIDO =
-  "id,numero,creado,actualizado,origen,estado,pago,medio_pago,entrega,cliente_id,nombre,telefono,direccion,nota_cliente,nota_interna,subtotal,costo_envio,descuento,total";
+  "id,numero,creado,actualizado,origen,estado,pago,medio_pago,entrega,cliente_id,nombre,telefono,direccion,nota_cliente,nota_interna,subtotal,costo_envio,descuento,total,seguimiento,email,pasarela_estado,pasarela_operacion,envio_empresa,envio_codigo,envio_link,despachado";
 
 /** Los estados en el orden en que avanza un pedido. */
 export const ESTADOS: { id: EstadoPedido; nombre: string; plural: string }[] = [
@@ -65,6 +75,7 @@ export const ESTADOS: { id: EstadoPedido; nombre: string; plural: string }[] = [
   { id: "confirmado", nombre: "Confirmado", plural: "Confirmados" },
   { id: "en-produccion", nombre: "Imprimiendo", plural: "Imprimiendo" },
   { id: "listo", nombre: "Listo", plural: "Listos" },
+  { id: "enviado", nombre: "Enviado", plural: "Enviados" },
   { id: "entregado", nombre: "Entregado", plural: "Entregados" },
   { id: "cancelado", nombre: "Cancelado", plural: "Cancelados" },
 ];
@@ -79,6 +90,7 @@ export const SIGUIENTE: Partial<Record<EstadoPedido, { a: EstadoPedido; accion: 
   confirmado: { a: "en-produccion", accion: "Pasar a impresión" },
   "en-produccion": { a: "listo", accion: "Marcar como listo" },
   listo: { a: "entregado", accion: "Marcar como entregado" },
+  enviado: { a: "entregado", accion: "Marcar como entregado" },
 };
 
 export const NOMBRE_PAGO: Record<EstadoPago, string> = { pendiente: "Sin cobrar", pagado: "Cobrado" };

@@ -165,7 +165,10 @@ function Contenido({ numero }: { numero: number }) {
       });
       if (!seguro) return;
     }
-    await guardar({ estado }, `Pedido #${pedido.numero}: ${nombreEstado(estado).toLowerCase()}.`);
+    await guardar(
+      estado === "enviado" && !pedido.despachado ? { estado, despachado: new Date().toISOString() } : { estado },
+      `Pedido #${pedido.numero}: ${nombreEstado(estado).toLowerCase()}.`,
+    );
   };
 
   const eliminar = async () => {
@@ -184,6 +187,8 @@ function Contenido({ numero }: { numero: number }) {
       avisarError(falla instanceof Error ? falla.message : String(falla));
     }
   };
+
+  const enlaceSeguimiento = `https://${negocio.dominio}/pedido?c=${pedido.seguimiento}`;
 
   // ---- Mensajes de WhatsApp para el cliente ----
   const renglones = items.map(
@@ -225,13 +230,23 @@ function Contenido({ numero }: { numero: number }) {
       ? [
           {
             titulo: "Avisar que se despachó",
-            texto: `Hola ${pedido.nombre}, ya despachamos tu pedido #${pedido.numero} por ${negocio.envios.empresa}.`,
+            texto: [
+              `Hola ${pedido.nombre}, ya despachamos tu pedido #${pedido.numero} por ${pedido.envio_empresa || negocio.envios.empresa}.`,
+              ...(pedido.envio_codigo ? [`Código de seguimiento: ${pedido.envio_codigo}`] : []),
+              ...(pedido.envio_link ? [`Seguí el envío acá: ${pedido.envio_link}`] : []),
+              "",
+              `Cómo va tu pedido: ${enlaceSeguimiento}`,
+            ].join("\n"),
           },
         ]
       : []),
   ];
 
-  const siguiente = SIGUIENTE[pedido.estado];
+  // Con envío, "listo" pasa a "enviado" (no directo a entregado).
+  const siguiente =
+    pedido.entrega === "envio" && pedido.estado === "listo"
+      ? { a: "enviado" as const, accion: "Marcar como enviado" }
+      : SIGUIENTE[pedido.estado];
   const chat = enlaceWhatsApp(pedido.telefono);
 
   return (
@@ -282,6 +297,15 @@ function Contenido({ numero }: { numero: number }) {
           </Tarjeta>
 
           <Tarjeta titulo="Cobro">
+            {pedido.pasarela_estado && (
+              <p className="mb-4 rounded-lg bg-white/4 px-3.5 py-3 text-[0.9375rem]">
+                <span className="font-semibold">Tarjeta por Mobbex:</span> {pedido.pasarela_estado.toLowerCase()}
+                {pedido.pasarela_operacion && (
+                  <span className="block text-tinta-2">Operación {pedido.pasarela_operacion}</span>
+                )}
+                {pedido.email && <span className="block text-tinta-2">{pedido.email}</span>}
+              </p>
+            )}
             <div role="group" aria-label="Estado del cobro" className="grid grid-cols-2 gap-2">
               {(["pendiente", "pagado"] as const).map((pago) => (
                 <button
@@ -374,6 +398,39 @@ function Contenido({ numero }: { numero: number }) {
                 alGuardar={(direccion) => guardar({ direccion }, "Dirección guardada.")}
               />
             )}
+          </Tarjeta>
+
+          {pedido.entrega === "envio" && (
+            <EnvioDelPedido
+              key={`envio-${pedido.actualizado}`}
+              pedido={pedido}
+              empresaPorDefecto={negocio.envios.empresa}
+              guardando={guardando}
+              alGuardar={(cambios) => guardar(cambios, "Datos del envío guardados.")}
+            />
+          )}
+
+          <Tarjeta titulo="Página del pedido">
+            <p className="text-[0.9375rem] text-tinta-2">
+              El cliente ve ahí cómo va su pedido, el pago y el seguimiento del envío.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  navigator.clipboard.writeText(enlaceSeguimiento).then(
+                    () => avisar("Link copiado."),
+                    () => avisarError("No se pudo copiar."),
+                  )
+                }
+                className="boton boton-linea boton-chico"
+              >
+                <IconoCopiar className="size-5" /> Copiar link
+              </button>
+              <a href={`/pedido?c=${pedido.seguimiento}`} target="_blank" rel="noopener noreferrer" className="boton boton-linea boton-chico">
+                Abrir
+              </a>
+            </div>
           </Tarjeta>
 
           <Tarjeta titulo="Mensajes para el cliente">
@@ -517,6 +574,94 @@ function Contenido({ numero }: { numero: number }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Empresa, código y link de seguimiento del envío. Al guardarlos con el pedido listo, pasa a "enviado". */
+function EnvioDelPedido({
+  pedido,
+  empresaPorDefecto,
+  guardando,
+  alGuardar,
+}: {
+  pedido: Pedido;
+  empresaPorDefecto: string;
+  guardando: boolean;
+  alGuardar: (cambios: Partial<Pedido>) => Promise<boolean>;
+}) {
+  const [empresa, setEmpresa] = useState(pedido.envio_empresa || empresaPorDefecto);
+  const [codigo, setCodigo] = useState(pedido.envio_codigo);
+  const [link, setLink] = useState(pedido.envio_link);
+  const [errorLink, setErrorLink] = useState("");
+  const cambio =
+    empresa.trim() !== (pedido.envio_empresa || empresaPorDefecto) ||
+    codigo.trim() !== pedido.envio_codigo ||
+    link.trim() !== pedido.envio_link;
+  const despachar = ["confirmado", "en-produccion", "listo"].includes(pedido.estado) && codigo.trim() !== "";
+
+  const guardarEnvio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const enlace = link.trim();
+    if (enlace && !/^https?:\/\/\S+$/i.test(enlace)) {
+      setErrorLink("Pegá el link completo, que empiece con https://");
+      return;
+    }
+    setErrorLink("");
+    await alGuardar({
+      envio_empresa: empresa.trim(),
+      envio_codigo: codigo.trim(),
+      envio_link: enlace,
+      ...(despachar ? { estado: "enviado" as const, despachado: pedido.despachado ?? new Date().toISOString() } : {}),
+    });
+  };
+
+  return (
+    <Tarjeta titulo="Envío">
+      <form onSubmit={guardarEnvio} className="flex flex-col gap-4">
+        <Campo etiqueta="Empresa">
+          <input
+            value={empresa}
+            onChange={(e) => setEmpresa(e.target.value)}
+            list="empresas-de-envio"
+            maxLength={60}
+            className={campo}
+          />
+          <datalist id="empresas-de-envio">
+            {[empresaPorDefecto, "Vía Cargo", "Correo Argentino", "Andreani", "OCA", "Andesmar", "Cruz del Sur"]
+              .filter((v, i, todos) => v && todos.indexOf(v) === i)
+              .map((e) => (
+                <option key={e} value={e} />
+              ))}
+          </datalist>
+        </Campo>
+        <Campo etiqueta="Código de seguimiento" opcional>
+          <input value={codigo} onChange={(e) => setCodigo(e.target.value)} maxLength={80} className={campo} />
+        </Campo>
+        <Campo
+          etiqueta="Link de seguimiento"
+          opcional
+          error={errorLink}
+          ayuda="El de la página de la empresa, si da uno. El cliente lo ve en la página del pedido."
+        >
+          <input
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            maxLength={500}
+            aria-invalid={errorLink ? true : undefined}
+            className={campo}
+          />
+        </Campo>
+        <button type="submit" disabled={guardando || (!cambio && !despachar)} className="boton boton-linea boton-chico">
+          {despachar ? "Guardar y marcar como enviado" : "Guardar el envío"}
+        </button>
+        {pedido.despachado && (
+          <p className="text-[0.875rem] text-tinta-2">Salió el {fechaCompleta(pedido.despachado)}.</p>
+        )}
+      </form>
+    </Tarjeta>
   );
 }
 

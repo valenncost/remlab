@@ -8,6 +8,7 @@ import { aSlug, leerPesos } from "@/lib/panel/formato";
 import { completarNegocio } from "@/lib/tienda-base";
 import type { Negocio } from "@/lib/tipos";
 import { AppYAvisos } from "./App";
+import { PagosConTarjeta } from "./PagosConTarjeta";
 import { IconoAbajo, IconoArriba } from "./Iconos";
 import { useSesion, useUsuario } from "./Sesion";
 import {
@@ -60,6 +61,7 @@ const SECCIONES = [
   ["negocio", "Negocio"],
   ["envios", "Envíos y retiro"],
   ["pagos", "Pagos"],
+  ["tarjeta", "Tarjeta"],
   ["medida", "A medida"],
   ["categorias", "Categorías"],
   ["colores", "Colores"],
@@ -96,6 +98,7 @@ export function Ajustes() {
         ) : (
           <div className="flex flex-col gap-5">
             <DatosDelNegocio datos={datos} alGuardar={recargar} />
+            <PagosConTarjeta />
             <Categorias iniciales={datos.categorias} />
             <Colores iniciales={datos.filamentos} />
             <Usuarios iniciales={datos.usuarios} />

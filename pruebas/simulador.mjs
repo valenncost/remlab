@@ -127,7 +127,11 @@ async function datos(pedido, respuesta, usuario, url) {
   const cuerpo = ["POST", "PATCH"].includes(pedido.method) ? JSON.parse((await leer(pedido)).toString("utf8") || "null") : null;
 
   if (recurso === "rpc") {
-    const fila = await conRol(usuario, () => db.query(`select public.${nombreSeguro(funcion)}($1::jsonb) as r`, [JSON.stringify(cuerpo.datos)]));
+    // Argumentos con nombre, como PostgREST: { datos: {...} } → funcion(datos => $1).
+    const nombres = Object.keys(cuerpo ?? {});
+    const argumentos = nombres.map((n, i) => `${nombreSeguro(n).slice(1, -1)} => $${i + 1}`).join(", ");
+    const valores = nombres.map((n) => (typeof cuerpo[n] === "object" ? JSON.stringify(cuerpo[n]) : cuerpo[n]));
+    const fila = await conRol(usuario, () => db.query(`select public.${nombreSeguro(funcion)}(${argumentos}) as r`, valores));
     return responder(respuesta, 200, fila.rows[0].r);
   }
 
@@ -246,6 +250,27 @@ const clavePush = (() => {
   ecdh.generateKeys();
   return ecdh.getPublicKey("base64url");
 })();
+// La función "pagos" de Supabase, simulada: el pago con tarjeta sale aprobado al instante
+// (como si el cliente hubiera pagado en Mobbex y Mobbex hubiera avisado) y se vuelve a la
+// página del pedido con ?status=200, igual que desde Mobbex.
+async function funcionPagos(pedido, respuesta) {
+  const datos = JSON.parse((await leer(pedido)).toString("utf8") || "{}");
+  const { rows } = await db.query("select id, pago from public.pedidos where seguimiento::text = $1", [String(datos.seguimiento ?? "")]);
+  if (!rows[0]) return responder(respuesta, 404, { error: "No encontramos el pedido." });
+  if (datos.accion === "crear") {
+    const config = (await db.query("select activa from public.pasarela_config where id = 1")).rows[0];
+    if (!config?.activa) return responder(respuesta, 409, { error: "El pago con tarjeta no está disponible." });
+    await db.query(
+      "update public.pedidos set pago = 'pagado', medio_pago = 'Tarjeta', email = $2, pasarela_estado = 'Aprobado', pasarela_operacion = 'SIM-1' where id = $1",
+      [rows[0].id, String(datos.email ?? "")],
+    );
+    const origen = pedido.headers.origin ?? "http://localhost:3111";
+    return responder(respuesta, 200, { url: `${origen}/pedido?c=${datos.seguimiento}&status=200&type=card&transactionId=SIM` });
+  }
+  if (datos.accion === "verificar") return responder(respuesta, 200, { pago: rows[0].pago, estado: rows[0].pago === "pagado" ? "Aprobado" : "" });
+  responder(respuesta, 400, { error: "Acción desconocida" });
+}
+
 async function funcionAvisos(pedido, respuesta, usuario) {
   const { accion } = JSON.parse((await leer(pedido)).toString("utf8") || "{}");
   if (accion === "clave") return responder(respuesta, 200, { clave: clavePush });
@@ -291,6 +316,7 @@ http
       else if (url.pathname.startsWith("/auth/v1/")) await sesion(pedido, respuesta, usuario, url);
       else if (url.pathname.startsWith("/storage/v1/object/")) await archivos(pedido, respuesta, usuario, url);
       else if (url.pathname === "/functions/v1/avisos") await funcionAvisos(pedido, respuesta, usuario);
+      else if (url.pathname === "/functions/v1/pagos") await funcionPagos(pedido, respuesta);
       // Solo para las pruebas: los avisos de pedido que la base le pidió mandar a la función.
       else if (url.pathname === "/prueba/avisos")
         responder(respuesta, 200, (await db.query("select body from net.llamados order by id")).rows.map((r) => r.body));

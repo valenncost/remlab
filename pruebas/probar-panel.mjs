@@ -126,6 +126,8 @@ async function entrar(pagina, email) {
   await pagina.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
+let paginaGuardada = "";
+const paginaPedidoCelular = () => paginaGuardada;
 try {
   const escritorio = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const panel = await escritorio.newPage();
@@ -429,6 +431,63 @@ try {
   const listo = decodeURIComponent(await panel.getByRole("link", { name: "Avisar que está listo" }).getAttribute("href"));
   ok("aviso de retiro con la dirección privada", listo.includes("listo para retirar") && listo.includes("Calle de Prueba 123"), listo);
 
+  console.log("Pago con tarjeta y envío");
+  await ir(panel, "/panel/ajustes");
+  await panel.getByRole("heading", { name: "Cobrar con tarjeta (Mobbex)" }).waitFor({ timeout: 8000 });
+  await panel.getByRole("switch", { name: "Cobrar con tarjeta en la tienda" }).click();
+  await panel.getByRole("switch", { name: "Modo prueba" }).click();
+  await panel.getByRole("button", { name: "Guardar", exact: true }).click();
+  ok("pide las credenciales para cobrar de verdad", await panel.getByText("Para cobrar de verdad hacen falta").isVisible());
+  await panel.getByLabel("API key").fill("clave-de-prueba-1234");
+  await panel.getByLabel("Access token").fill("token-de-prueba");
+  await panel.getByRole("button", { name: "Guardar", exact: true }).click();
+  await panel.getByText("Listo: la tienda ya cobra con tarjeta.").waitFor({ timeout: 8000 });
+  ok("la clave no vuelve al navegador", (await panel.getByText("clave terminada en 1234").count()) === 1 && (await panel.getByLabel("Cambiar la API key").inputValue()) === "");
+  await panel.locator("#tarjeta").scrollIntoViewIfNeeded();
+  await foto(panel, "15-ajustes-tarjeta");
+
+  await tienda.goto(origen + "/producto/lampara-de-luna", { waitUntil: "networkidle" });
+  await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
+  await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
+  await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
+  await tienda.getByLabel("Tu nombre").fill("Julia Ortiz");
+  await tienda.getByLabel("Tu WhatsApp").fill("291 555 0303");
+  await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
+  ok("tarjeta: pide mail y DNI", await tienda.getByText("Escribí tu mail").isVisible());
+  await tienda.getByLabel("Tu mail").fill("julia@ejemplo.com");
+  await tienda.getByLabel("Tu DNI").fill("30.123.456");
+  await foto(tienda, "16-carrito-tarjeta", true);
+  await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
+  await tienda.waitForURL(/\/pedido\?c=.*status=200/, { timeout: 15000 });
+  await tienda.getByRole("heading", { name: "¡Pago aprobado!" }).waitFor({ timeout: 10000 });
+  const pagado = Number(/Pedido #(\d+)/.exec(await tienda.locator("main").innerText())[1]);
+  ok(`vuelve de pagar con el pedido aprobado (#${pagado})`, (await tienda.getByText("Pagado · Tarjeta").count()) === 1);
+  const paginaPedido = tienda.url().replace(/&status.*$/, "");
+  paginaGuardada = paginaPedido;
+  await foto(tienda, "17-pedido-pagado", true);
+
+  await ir(panel, `/panel/pedidos/detalle?n=${pagado}`);
+  await panel.getByRole("heading", { name: `Pedido #${pagado}` }).waitFor({ timeout: 8000 });
+  ok("panel: cobrado con tarjeta", (await panel.getByText("Tarjeta por Mobbex:").count()) === 1 && (await panel.getByRole("button", { name: "Cobrado", exact: true }).getAttribute("aria-pressed")) === "true");
+  for (const [boton, aviso] of [["Confirmar pedido", "confirmado"], ["Pasar a impresión", "imprimiendo"], ["Marcar como listo", "listo"]]) {
+    await panel.getByRole("button", { name: boton }).click();
+    await panel.getByText(`Pedido #${pagado}: ${aviso}.`).waitFor({ timeout: 8000 });
+  }
+  await panel.getByLabel("Código de seguimiento").fill("VC123456");
+  await panel.getByLabel("Link de seguimiento").fill("https://ejemplo.com/seguimiento/VC123456");
+  await panel.getByRole("button", { name: "Guardar y marcar como enviado" }).click();
+  await panel.getByText("Datos del envío guardados.").waitFor({ timeout: 8000 });
+  ok("pedido enviado", (await panel.getByText("Enviado", { exact: true }).count()) >= 1);
+  const despacho = decodeURIComponent(await panel.getByRole("link", { name: "Avisar que se despachó" }).getAttribute("href"));
+  ok("mensaje de despacho con código y página del pedido", despacho.includes("VC123456") && despacho.includes("/pedido?c="), despacho);
+  await foto(panel, "18-pedido-enviado", true);
+
+  await tienda.goto(paginaPedido, { waitUntil: "networkidle" });
+  await tienda.getByRole("heading", { name: "Tu pedido va en camino" }).waitFor({ timeout: 8000 });
+  ok("el cliente ve el seguimiento", (await tienda.getByText("VC123456").count()) === 1 && (await tienda.getByRole("link", { name: "Seguir el envío" }).getAttribute("href")) === "https://ejemplo.com/seguimiento/VC123456");
+  await foto(tienda, "19-seguimiento", true);
+  ok("pedido inexistente", (await (await tienda.request.get(origen + "/pedido?c=00000000-0000-0000-0000-000000000000")).status()) === 200);
+
   for (const ruta of ["/panel", "/panel/pedidos", "/panel/productos", "/panel/clientes", "/panel/ajustes"]) {
     await ir(panel, ruta);
     await panel.waitForTimeout(300);
@@ -452,6 +511,12 @@ try {
   await entrar(movil, "panel@remlab.test");
   await movil.getByText("Últimos pedidos").waitFor({ timeout: 10000 });
   await foto(movil, "21-cel-inicio", true);
+  await movil.goto(paginaPedidoCelular(), { waitUntil: "networkidle" });
+  await movil.getByRole("heading", { name: "Tu pedido va en camino" }).waitFor({ timeout: 8000 });
+  await foto(movil, "28-cel-seguimiento", true);
+  ok("Seguimiento: sin scroll horizontal", (await desborde(movil)) <= 0, `${await desborde(movil)}px`);
+  await movil.goto(origen + "/panel", { waitUntil: "networkidle" });
+  await movil.getByText("Últimos pedidos").waitFor({ timeout: 10000 });
   ok("celular: botón Instalar arriba", await movil.locator("header").getByRole("button", { name: "Instalar" }).isVisible());
   ok("Inicio: sin scroll horizontal", (await desborde(movil)) <= 0);
   for (const [href, titulo, nombre] of [
