@@ -47,13 +47,12 @@ interface Hecho {
   transferir?: number;
 }
 
-type FormaDePago = "tarjeta" | "transferencia" | "efectivo" | "otro";
+type FormaDePago = "tarjeta" | "transferencia" | "efectivo";
 
 const MEDIO: Record<FormaDePago, string> = {
   tarjeta: "Tarjeta",
   transferencia: "Transferencia",
   efectivo: "Efectivo",
-  otro: "",
 };
 
 export function Carrito() {
@@ -89,8 +88,6 @@ export function Carrito() {
     ...(hayTarjeta ? (["tarjeta"] as const) : []),
     "transferencia",
     ...(entrega === "retiro" ? (["efectivo"] as const) : []),
-    // Sin cobro con tarjeta en la tienda, el resto (Mercado Pago, etc.) se coordina por WhatsApp.
-    ...(tarjetaReal ? [] : (["otro"] as const)),
   ];
   const formaDePago: FormaDePago =
     eleccionPago && disponibles.includes(eleccionPago) ? eleccionPago : disponibles[0];
@@ -136,7 +133,7 @@ export function Carrito() {
               : {
                   id: "tarjeta" as const,
                   titulo: "Tarjeta de crédito o débito",
-                  detalle: "Pagás ahora",
+                  detalle: "En cuotas, con Mobbex",
                 },
           ]
         : []),
@@ -157,15 +154,6 @@ export function Carrito() {
             },
           ]
         : []),
-      ...(tarjetaReal
-        ? []
-        : [
-            {
-              id: "otro" as const,
-              titulo: "Otro medio de pago",
-              detalle: "Lo coordinamos por WhatsApp",
-            },
-          ]),
     ];
 
   if (!listo) {

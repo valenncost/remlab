@@ -473,7 +473,7 @@ try {
   await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
   await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
   await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
-  ok("sin tarjeta: transferencia y otro medio", (await tienda.locator("label", { hasText: "Otro medio de pago" }).count()) === 1 && (await tienda.locator("label", { hasText: "Tarjeta de crédito" }).count()) === 0);
+  ok("sin cobro en línea: solo transferencia, sin coordinar por WhatsApp", (await tienda.getByText("Lo coordinamos por WhatsApp").count()) === 0 && (await tienda.locator("label", { hasText: "Tarjeta de crédito" }).count()) === 0);
   await tienda.locator("label", { hasText: "10% OFF" }).click();
   ok("descuento en el resumen", (await tienda.getByText("−$1.499").count()) === 1 && (await tienda.getByText("$13.491").count()) >= 1);
   await completarDatos(tienda, {

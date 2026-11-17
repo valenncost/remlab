@@ -31,10 +31,9 @@ En el carrito aparece **¿Cómo pagás?** con las opciones que estén disponible
 
 | Opción | Cuándo aparece | Qué pasa |
 |---|---|---|
-| **Mercado Pago** (o **Tarjeta**, con Mobbex) | Con el cobro en línea activo | Paga en la página de la pasarela y vuelve con el pedido cobrado solo. |
+| **Tarjeta de crédito o débito** (Mobbex) o **Mercado Pago** | Con el cobro en línea activo y sin modo prueba (en modo prueba, solo con `?demo`) | Paga en la página de la pasarela y vuelve con el pedido cobrado solo. |
 | **Transferencia** | Con alias o CBU cargado en Ajustes → Pagos | Ve el precio con el descuento por transferencia; al pedir, le aparecen los datos para transferir (con botones para copiar) y el botón **Mandar el comprobante** por WhatsApp. El cobro se marca a mano en el panel. |
 | **Efectivo** | Solo con retiro | Se paga al retirar. |
-| **Otro medio de pago** | Si no hay cobro en línea activo | Se coordina por WhatsApp, como antes. |
 
 **Descuento por transferencia:** se pone en Ajustes → Pagos → Transferencia (en %). Lo calcula la base sobre las piezas, así que nadie lo puede cambiar desde el navegador. El pedido queda con el descuento cargado.
 
