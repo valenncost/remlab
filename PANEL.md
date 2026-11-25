@@ -41,7 +41,7 @@ En el carrito aparece **¿Cómo pagás?** con las opciones que estén disponible
 
 Se elige en **Ajustes → Cobrar en línea**. Las dos funcionan igual para el resto de la tienda (página del pedido, avisos, envíos); se puede cambiar de una a otra cuando se quiera.
 
-- **Mobbex (la elegida, 16/11/2026):** tarjetas, cuotas, efectivo y QR. Acredita en una cuenta bancaria o virtual (CBU/CVU) a nombre de REMLAB. Pide el DNI en la tienda.
+- **Mobbex (descartada el 25/11/2026):** tarjetas, cuotas, efectivo y QR. Acredita en una cuenta bancaria o virtual (CBU/CVU) a nombre de REMLAB. Pide el DNI en la tienda.
 - **Mercado Pago:** la más conocida, con tarjetas, cuotas, Rapipago, Pago Fácil y dinero en cuenta. La plata queda en Mercado Pago y, en cuentas nuevas, a veces la retiene un tiempo. Comisión más alta. Queda disponible por si se quiere.
 
 Antes de activar el cobro real, preguntarle a la pasarela: comisión, en cuántos días acredita y a qué cuenta (suele tener que estar a nombre de REMLAB). La transferencia con descuento no pasa por ninguna pasarela: llega directo al alias o CBU de Ajustes, sin comisión.
@@ -71,7 +71,7 @@ Mobbex tiene una cuenta de prueba pública: con **Modo prueba** y sin claves, ya
 
 - El pago en línea aparece **solo entrando con `https://remlab3d.com/carrito?demo`**, así ningún cliente paga con una tarjeta de prueba.
 - Los pedidos pagados así quedan con medio de pago **Tarjeta (prueba)**. Conviene borrarlos después.
-- Hoy (16/11/2026) está activo **Mobbex en modo prueba** con la cuenta de prueba pública, para poder probar ya. Cuando REMLAB tenga el token de Mercado Pago, se cambia desde Ajustes.
+- Hoy (25/11/2026) está elegido **Mercado Pago en modo prueba**, con el cobro en línea apagado hasta cargar el token de prueba. Mobbex se descartó (25/11/2026).
 
 ### Cómo está hecho
 
