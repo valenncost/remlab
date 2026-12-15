@@ -19,6 +19,7 @@ import {
 import { completarNegocio } from "@/lib/tienda-base";
 import type { Negocio } from "@/lib/tipos";
 import { IconoCopiar, IconoIzquierda, IconoMensaje } from "./Iconos";
+import { ArchivosDelPedido, useArchivosDe } from "./ArchivosDePiezas";
 import { InsigniaEstado, InsigniaPago, Miniatura } from "./pedidos-ui";
 import {
   Campo,
@@ -530,6 +531,8 @@ function Contenido({ numero }: { numero: number }) {
             </dl>
           </Tarjeta>
 
+          {items.some((i) => i.producto_id) && <TarjetaArchivos items={items} />}
+
           <Tarjeta titulo="Nota interna">
             <TextoEditable
               key={`nota-${pedido.actualizado}`}
@@ -783,5 +786,16 @@ function TextoEditable({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Los STL de las piezas del pedido, para bajarlos e imprimir. Solo aparece si alguna pieza tiene. */
+function TarjetaArchivos({ items }: { items: PedidoItem[] }) {
+  const { datos } = useArchivosDe(items.map((i) => i.producto_id));
+  if (!datos?.length) return null;
+  return (
+    <Tarjeta titulo="Archivos para imprimir">
+      <ArchivosDelPedido items={items} datos={datos} />
+    </Tarjeta>
   );
 }

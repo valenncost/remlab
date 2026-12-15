@@ -9,10 +9,22 @@ El panel está en `/panel` (por ejemplo `https://remlab3d.com/panel`). Desde ah�
 | **Inicio** | Lo que hay para atender (pedidos nuevos, en preparación, listos, sin cobrar), ventas de los últimos 7 o 30 días y el estado del catálogo. |
 | **Pedidos** | Todos los pedidos, con búsqueda y filtros. En cada uno: cambiar el estado, marcar el cobro, cargar el costo de envío o un descuento, notas internas, historial, y mensajes de WhatsApp ya escritos para el cliente. También se puede **cargar un pedido a mano** (ventas por WhatsApp, Instagram o en persona). |
 | **Productos** | El catálogo. Desde la lista: cambiar el precio tocándolo, ocultar o mostrar una pieza, marcarla como estrella. En cada pieza: nombre, descripción, categoría, precio, disponibilidad, demora, fotos (subir, ordenar, quitar), colores, medidas y opción extra. |
+| **Archivos STL** | Los STL (y 3MF) de cada pieza. Se suben muchos juntos arrastrándolos; si el archivo se llama como el producto, queda asociado solo, y si no, se elige el producto de la lista. Cada uno se puede ver en 3D, bajar o borrar. |
 | **Clientes** | Cada persona que pidió, con su teléfono, cuánto compró, sus pedidos y notas. |
 | **Ajustes** | Datos del negocio (frase, contacto, envíos, retiro, medios de pago, piezas a medida), categorías, colores de filamento y quién puede entrar al panel. |
 
 Los cambios aparecen en la tienda enseguida (a lo sumo, en un minuto).
+
+## Archivos STL
+
+En **Archivos STL** se suben los archivos para imprimir. Cada archivo puede quedar asociado a un producto:
+
+- En la ficha del producto aparece la tarjeta **Archivos STL**, con sus archivos para bajar y un botón para subir más (lo que se sube desde ahí queda asociado a esa pieza).
+- En cada pedido aparece **Archivos para imprimir**, con el STL de cada pieza que lleva.
+
+Cómo está hecho: los STL se comprimen en el navegador antes de subir (pesan de 3 a 6 veces menos) y se descomprimen al bajarlos, así se descargan igual que como se subieron. Van al balde privado `stl` de Supabase (máximo 50 MB por archivo ya comprimido) y quedan anotados en la tabla `archivos_stl`. Solo el panel los ve: no salen en la tienda. Código en `src/lib/panel/stl.ts` y `src/components/panel/Archivos.tsx`.
+
+El visor 3D de la tienda sigue usando los GLB de `public/models/` (ver `npm run modelos`).
 
 ## Cómo funciona un pedido
 

@@ -11,6 +11,7 @@ import { BotonInstalar } from "./App";
 import { Acceso, ErrorDeSesion, NuevaClave, SinConexion, SinPermiso } from "./Acceso";
 import {
   IconoAjustes,
+  IconoArchivos,
   IconoClientes,
   IconoExterno,
   IconoInicio,
@@ -21,10 +22,11 @@ import {
 import { ProveedorSesion, useSesion } from "./Sesion";
 import { ProveedorInterfaz } from "./ui";
 
-const SECCIONES = [
+const SECCIONES: { href: string; texto: string; corto?: string; Icono: typeof IconoInicio }[] = [
   { href: "/panel", texto: "Inicio", Icono: IconoInicio },
   { href: "/panel/pedidos", texto: "Pedidos", Icono: IconoPedidos },
   { href: "/panel/productos", texto: "Productos", Icono: IconoProductos },
+  { href: "/panel/archivos", texto: "Archivos STL", corto: "STL", Icono: IconoArchivos },
   { href: "/panel/clientes", texto: "Clientes", Icono: IconoClientes },
   { href: "/panel/ajustes", texto: "Ajustes", Icono: IconoAjustes },
 ];
@@ -159,9 +161,9 @@ function Estructura({ email, children }: { email: string; children: React.ReactN
       {/* Barra de abajo, en celular */}
       <nav
         aria-label="Panel"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {SECCIONES.map(({ href, texto, Icono }) => {
+        {SECCIONES.map(({ href, texto, corto, Icono }) => {
           const activa = estaEn(ruta, href);
           return (
             <Link prefetch={false}
@@ -180,7 +182,7 @@ function Estructura({ email, children }: { email: string; children: React.ReactN
                   </span>
                 )}
               </span>
-              {texto}
+              {corto ?? texto}
               {activa && <span aria-hidden className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-rojo" />}
             </Link>
           );

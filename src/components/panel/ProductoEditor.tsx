@@ -11,6 +11,7 @@ import { borrarFotos, subirFoto } from "@/lib/panel/fotos";
 import { COLUMNAS_PRODUCTO, type FilaProducto } from "@/lib/tienda-base";
 import type { Disponibilidad, Foto } from "@/lib/tipos";
 import { IconoExterno, IconoIzquierda, IconoSubir } from "./Iconos";
+import { ArchivosDeLaPieza } from "./ArchivosDePiezas";
 import {
   Campo,
   Cargando,
@@ -713,6 +714,12 @@ function Formulario({
               {errores.medidas ?? "En centímetros. Vacías = “A confirmar”."}
             </p>
           </Tarjeta>
+
+          {fila && (
+            <Tarjeta titulo="Archivos STL">
+              <ArchivosDeLaPieza productoId={fila.id} />
+            </Tarjeta>
+          )}
 
           {fila?.modelo && (
             <Tarjeta titulo="Modelo 3D">
