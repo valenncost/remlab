@@ -103,6 +103,10 @@ function condiciones(parametros, valores) {
       valores.push(dato);
       partes.push(`${columna} ${simbolos[operador]} $${valores.length}`);
     } else if (operador === "is" && dato === "null") partes.push(`${columna} is null`);
+    else if (operador === "in" && /^\(.*\)$/.test(dato)) {
+      valores.push(dato.slice(1, -1).split(",").map((v) => v.replace(/^"|"$/g, "")));
+      partes.push(`${columna}::text = any($${valores.length}::text[])`);
+    }
     else throw Object.assign(new Error(`filtro no soportado: ${clave}=${valor}`), { estado: 400 });
   }
   return partes.length ? `where ${partes.join(" and ")}` : "";
@@ -215,6 +219,13 @@ async function archivos(pedido, respuesta, usuario, url) {
     if (!foto) return responder(respuesta, 404, { message: "no existe" });
     respuesta.writeHead(200, { "Content-Type": foto.tipo, "Access-Control-Allow-Origin": "*", "Cache-Control": "max-age=3600" });
     return respuesta.end(foto.datos);
+  }
+  if (pedido.method === "GET" && usuario) {
+    // Baldes privados (los STL): solo con sesión.
+    const archivo = fotos.get(ruta);
+    if (!archivo) return responder(respuesta, 404, { message: "no existe" });
+    respuesta.writeHead(200, { "Content-Type": archivo.tipo, "Access-Control-Allow-Origin": "*" });
+    return respuesta.end(archivo.datos);
   }
   if (pedido.method === "POST") {
     const [balde, ...resto] = ruta.split("/");

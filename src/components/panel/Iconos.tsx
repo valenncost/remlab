@@ -31,6 +31,13 @@ export const IconoProductos = ({ className }: Props) => (
   </svg>
 );
 
+export const IconoArchivos = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M14 3.5H7a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-12l-4-4Z" />
+    <path d="M14 3.5v4h4M12 10.5l3 1.6v3.3l-3 1.6-3-1.6v-3.3l3-1.6Zm0 3.2v3.3m0-3.3 3-1.6m-3 1.6-3-1.6" />
+  </svg>
+);
+
 export const IconoClientes = ({ className }: Props) => (
   <svg {...base} className={className}>
     <circle cx="9.5" cy="8.5" r="3.25" />

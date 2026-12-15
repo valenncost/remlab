@@ -484,6 +484,44 @@ create policy "panel borra fotos" on storage.objects
   using (bucket_id = 'fotos' and (select privado.es_admin()));
 
 -- ---------------------------------------------------------------------
+-- Archivos STL para imprimir (sección "Archivos" del panel)
+--
+-- Los STL se suben comprimidos (gzip) a un balde privado: solo el panel los ve
+-- y los baja. Cada archivo puede quedar asociado a un producto, y así aparece
+-- en la ficha del producto y en cada pedido que lo lleve.
+-- ---------------------------------------------------------------------
+create table public.archivos_stl (
+  id uuid primary key default gen_random_uuid(),
+  -- Nombre original del archivo, con su extensión (.stl o .3mf).
+  nombre text not null check (btrim(nombre) <> ''),
+  ruta text not null unique,
+  -- Bytes del archivo original, sin comprimir.
+  peso bigint not null check (peso >= 0),
+  comprimido boolean not null default false,
+  producto_id uuid references public.productos (id) on delete set null,
+  notas text not null default '',
+  creado timestamptz not null default now()
+);
+create index archivos_stl_producto on public.archivos_stl (producto_id);
+alter table public.archivos_stl enable row level security;
+revoke all on public.archivos_stl from anon, authenticated;
+grant select, insert, update, delete on public.archivos_stl to authenticated;
+create policy "solo panel" on public.archivos_stl
+  for all to authenticated
+  using ((select privado.es_admin())) with check ((select privado.es_admin()));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('stl', 'stl', false, 52428800, array['application/gzip', 'model/3mf', 'application/octet-stream'])
+on conflict (id) do nothing;
+
+create policy "panel ve stl" on storage.objects
+  for select to authenticated using (bucket_id = 'stl' and (select privado.es_admin()));
+create policy "panel sube stl" on storage.objects
+  for insert to authenticated with check (bucket_id = 'stl' and (select privado.es_admin()));
+create policy "panel borra stl" on storage.objects
+  for delete to authenticated using (bucket_id = 'stl' and (select privado.es_admin()));
+
+-- ---------------------------------------------------------------------
 -- Avisos de pedidos nuevos (el panel instalado como app)
 --
 -- Cada celular o compu que activa los avisos queda en panel_avisos. Cuando entra
