@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { IconoAlerta, IconoTarjeta, IconoTilde } from "@/components/sitio/Iconos";
 import { useTienda } from "@/components/sitio/ProveedorTienda";
 import { precio } from "@/lib/formato";
-import { abrirPago, leerPasarela, verificarPago, verPedido, type PedidoPublico } from "@/lib/pedidos";
+import { abrirPago, verificarPago, verPedido, type PedidoPublico } from "@/lib/pedidos";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { DatosParaTransferir } from "./DatosParaTransferir";
 
@@ -25,13 +25,12 @@ const fecha = (iso: string) =>
 export function SeguimientoPedido() {
   const parametros = useSearchParams();
   const codigo = parametros.get("c") ?? "";
-  // Al volver de pagar, la pasarela agrega ?status=: Mobbex 200 (aprobado), 1-2 (pendiente,
-  // por ejemplo efectivo) o un código de rechazo; Mercado Pago approved, pending, in_process,
+  // Al volver de pagar, Mercado Pago agrega ?status=: approved, pending, in_process,
   // rejected o null (si volvió sin pagar).
   const volvioDePagar = parametros.has("status");
   const estadoAlVolver = parametros.get("status") ?? "";
-  const volvioAprobado = estadoAlVolver === "200" || estadoAlVolver === "approved";
-  const volvioPendiente = ["1", "2", "pending", "in_process"].includes(estadoAlVolver);
+  const volvioAprobado = estadoAlVolver === "approved";
+  const volvioPendiente = ["pending", "in_process"].includes(estadoAlVolver);
   const [carga, setCarga] = useState<Carga>({ fase: "cargando" });
   const [confirmando, setConfirmando] = useState(false);
   const [estadoPasarela, setEstadoPasarela] = useState("");
@@ -66,7 +65,7 @@ export function SeguimientoPedido() {
         setConfirmando(false);
         return;
       }
-      // Volvió aprobado pero el aviso de Mobbex puede tardar unos segundos: se reintenta un rato.
+      // Volvió aprobado pero el aviso de Mercado Pago puede tardar unos segundos: se reintenta un rato.
       if (volvioDePagar && volvioAprobado && vueltas++ < 12) {
         setConfirmando(true);
         reloj = window.setTimeout(revisar, 3500);
@@ -393,27 +392,21 @@ function Aviso({ tono, titulo, children }: { tono: "error" | "espera"; titulo: s
   );
 }
 
-/** Volver a abrir el pago: la pasarela pide mail y DNI de nuevo (no se guardan en el navegador). */
+/** Volver a abrir el pago: se pide el mail de nuevo (no se guarda en el navegador). */
 function PagarDeNuevo({ codigo, total }: { codigo: string; total: number }) {
   const id = useId();
   const [error, setError] = useState("");
   const [abriendo, setAbriendo] = useState(false);
-  const [pideDni, setPideDni] = useState(true);
-  useEffect(() => {
-    leerPasarela().then((p) => p && setPideDni(p.proveedor === "mobbex"));
-  }, []);
 
   const pagar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const datos = new FormData(e.currentTarget);
     const email = String(datos.get("email") ?? "").trim().toLowerCase();
-    const dni = String(datos.get("dni") ?? "").replace(/\D/g, "");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("Escribí tu mail.");
-    if (pideDni && (dni.length < 7 || dni.length > 9)) return setError("Escribí tu DNI, sin puntos.");
     setError("");
     setAbriendo(true);
     try {
-      const pago = await abrirPago({ seguimiento: codigo, email, dni });
+      const pago = await abrirPago({ seguimiento: codigo, email });
       if (pago.url) window.location.assign(pago.url);
       else window.location.reload();
     } catch (falla) {
@@ -430,14 +423,6 @@ function PagarDeNuevo({ codigo, total }: { codigo: string; total: number }) {
         </label>
         <input id={`${id}-email`} name="email" type="email" inputMode="email" autoComplete="email" className={campo} />
       </div>
-      {pideDni && (
-        <div>
-          <label htmlFor={`${id}-dni`} className="block text-[0.9375rem] font-medium">
-            Tu DNI
-          </label>
-          <input id={`${id}-dni`} name="dni" type="text" inputMode="numeric" autoComplete="off" maxLength={12} className={campo} />
-        </div>
-      )}
       {error && (
         <p role="alert" className="text-[0.875rem] text-rojo-vivo sm:col-span-2">
           {error}

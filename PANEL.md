@@ -43,20 +43,19 @@ En el carrito aparece **¿Cómo pagás?** con las opciones que estén disponible
 
 | Opción | Cuándo aparece | Qué pasa |
 |---|---|---|
-| **Tarjeta de crédito o débito** (Mobbex) o **Mercado Pago** | Con el cobro en línea activo y sin modo prueba (en modo prueba, solo con `?demo`) | Paga en la página de la pasarela y vuelve con el pedido cobrado solo. |
+| **Mercado Pago** | Con el cobro en línea activo y sin modo prueba (en modo prueba, solo con `?demo`) | Paga en Mercado Pago y vuelve con el pedido cobrado solo. |
 | **Transferencia** | Con alias o CBU cargado en Ajustes → Pagos | Ve el precio con el descuento por transferencia; al pedir, le aparecen los datos para transferir (con botones para copiar) y el botón **Mandar el comprobante** por WhatsApp. El cobro se marca a mano en el panel. |
 | **Efectivo** | Solo con retiro | Se paga al retirar. |
 
 **Descuento por transferencia:** se pone en Ajustes → Pagos → Transferencia (en %). Lo calcula la base sobre las piezas, así que nadie lo puede cambiar desde el navegador. El pedido queda con el descuento cargado.
 
-## Cobrar en línea (Mercado Pago o Mobbex)
+## Cobrar en línea (Mercado Pago)
 
-Se elige en **Ajustes → Cobrar en línea**. Las dos funcionan igual para el resto de la tienda (página del pedido, avisos, envíos); se puede cambiar de una a otra cuando se quiera.
+Se configura en **Ajustes → Cobrar en línea**. Mercado Pago cobra con tarjetas, cuotas, Rapipago, Pago Fácil y dinero en cuenta. La plata queda en la cuenta de Mercado Pago de REMLAB. Está activo en producción desde el 15/12/2026.
 
-- **Mobbex (la elegida, 16/11/2026):** tarjetas, cuotas, efectivo y QR. Acredita en una cuenta bancaria o virtual (CBU/CVU) a nombre de REMLAB. Pide el DNI en la tienda.
-- **Mercado Pago:** la más conocida, con tarjetas, cuotas, Rapipago, Pago Fácil y dinero en cuenta. La plata queda en Mercado Pago y, en cuentas nuevas, a veces la retiene un tiempo. Comisión más alta. Queda disponible por si se quiere.
+Mobbex se sacó de la tienda y del panel en diciembre de 2026 (no se llegó a usar con plata real). En la tabla `pasarela_config` quedan sus columnas viejas sin uso, para no tocar la base en producción.
 
-Antes de activar el cobro real, preguntarle a la pasarela: comisión, en cuántos días acredita y a qué cuenta (suele tener que estar a nombre de REMLAB). La transferencia con descuento no pasa por ninguna pasarela: llega directo al alias o CBU de Ajustes, sin comisión.
+Antes de activar el cobro real, conviene saber: comisión, en cuántos días acredita y a qué cuenta (suele tener que estar a nombre de REMLAB). La transferencia con descuento no pasa por ninguna pasarela: llega directo al alias o CBU de Ajustes, sin comisión.
 
 Si el cliente paga en efectivo (Rapipago, Pago Fácil), el pedido queda **pendiente** hasta que paga; cuando la pasarela lo acredita, se marca cobrado solo y llega el aviso.
 
@@ -66,28 +65,19 @@ Si el cliente paga en efectivo (Rapipago, Pago Fácil), el pedido queda **pendie
 
 1. Con la cuenta de Mercado Pago de REMLAB, entrar a [mercadopago.com.ar/developers](https://www.mercadopago.com.ar/developers) → **Tus integraciones** → **Crear aplicación** (producto: Checkout Pro / pagos online).
 2. En la aplicación: **Credenciales de producción** → copiar el **Access token** (empieza con `APP_USR-`).
-3. En el panel: **Ajustes → Cobrar en línea** → elegir **Mercado Pago** → pegar el access token → apagar **Modo prueba** → dejar prendido **Cobrar en línea en la tienda** → **Guardar**.
+3. En el panel: **Ajustes → Cobrar en línea** → pegar el access token → apagar **Modo prueba** → dejar prendido **Cobrar en línea en la tienda** → **Guardar**.
 4. Hacer una compra chica de verdad y devolverla desde Mercado Pago.
 
 Para probar antes sin plata: en la misma aplicación, **Credenciales de prueba** (el token empieza con `TEST-`), con **Modo prueba** prendido, y pagar desde `remlab3d.com/carrito?demo` con las [tarjetas de prueba de Mercado Pago](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro/additional-content/your-integrations/test/cards).
-
-### Ponerla en marcha con Mobbex
-
-1. REMLAB crea su cuenta en [mobbex.com](https://mobbex.com) como comercio y la valida.
-2. En su cuenta, en la parte de desarrolladores, copia la **API key** y el **Access token**.
-3. En el panel: **Ajustes → Cobrar en línea** → **Mobbex** → pegar las dos → apagar **Modo prueba** → **Guardar**.
-
-Mobbex tiene una cuenta de prueba pública: con **Modo prueba** y sin claves, ya funciona con sus [tarjetas de prueba](https://mobbex.dev/medios-de-pago-para-pruebas) (por ejemplo Visa `4507 9831 9008 2450`, vencimiento `12/34`, titular `Demo`, DNI `12123123`, código `200` aprobado o `400` rechazado).
 
 ### Modo prueba
 
 - El pago en línea aparece **solo entrando con `https://remlab3d.com/carrito?demo`**, así ningún cliente paga con una tarjeta de prueba.
 - Los pedidos pagados así quedan con medio de pago **Tarjeta (prueba)**. Conviene borrarlos después.
-- Hoy (16/11/2026) está activo **Mobbex en modo prueba** con la cuenta de prueba pública, para poder probar ya. Cuando REMLAB tenga el token de Mercado Pago, se cambia desde Ajustes.
 
 ### Cómo está hecho
 
-- `supabase/functions/pagos/index.ts` (función **pagos** de Supabase): arma el cobro en la pasarela elegida, recibe sus avisos y verifica cada pago. En un proyecto nuevo: `supabase functions deploy pagos --no-verify-jwt`.
+- `supabase/functions/pagos/index.ts` (función **pagos** de Supabase): arma el cobro en Mercado Pago, recibe sus avisos y verifica cada pago. En un proyecto nuevo: `supabase functions deploy pagos --no-verify-jwt`.
 - `src/lib/pedidos.ts` (`abrirPago`, `verificarPago`, `verPedido`), `src/components/carrito/Carrito.tsx`, `src/components/carrito/SeguimientoPedido.tsx` (página del pedido) y `src/components/carrito/DatosParaTransferir.tsx`.
 - Las pasarelas no vuelven a direcciones locales (`localhost`): desde la compu de desarrollo, después de pagar se vuelve a remlab3d.com.
 

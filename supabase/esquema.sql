@@ -595,20 +595,21 @@ create trigger pedidos_avisar after insert on public.pedidos
   execute function privado.avisar_pedido_nuevo();
 
 -- ---------------------------------------------------------------------
--- Pagos con tarjeta (Mobbex) y seguimiento del pedido
+-- Pagos en línea (Mercado Pago) y seguimiento del pedido
 --
 -- · Cada pedido tiene un código de seguimiento (uuid) para la página pública
 --   /pedido?c=<código>, donde el cliente ve el estado, el pago y el envío.
--- · Los datos de la pasarela (clave y token de Mobbex) viven en
+-- · El access token de Mercado Pago vive en
 --   pasarela_config: los escribe el panel con guardar_pasarela() y solo los lee
 --   el servidor (la función "pagos" de Supabase). Nunca vuelven al navegador.
 -- ---------------------------------------------------------------------
 
 create table public.pasarela_config (
   id integer primary key default 1 check (id = 1),
-  -- Con qué pasarela se cobra: Mobbex o Mercado Pago (Checkout Pro).
-  proveedor text not null default 'mobbex' check (proveedor in ('mercadopago', 'mobbex')),
-  -- Mobbex: API key y access token.
+  -- Con qué pasarela se cobra: Mercado Pago (Checkout Pro). Mobbex se dejó de usar en
+  -- diciembre de 2026; sus columnas quedan solo para no tocar la base en producción.
+  proveedor text not null default 'mercadopago' check (proveedor in ('mercadopago', 'mobbex')),
+  -- Mobbex (en desuso): API key y access token.
   api_key text not null default '',
   access_token text not null default '',
   -- Mercado Pago: access token (los de prueba empiezan con TEST-).

@@ -48,51 +48,6 @@ export default async function Inicio() {
         </ul>
       </section>
 
-      {/* Nosotros */}
-      <section id="nosotros" className="divisor">
-        <div className="ancho grid gap-10 py-20 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-20 lg:py-28">
-          <div>
-            <h2 className="titular titular-l">Nosotros</h2>
-            <p className="mt-6 max-w-[24ch] text-[clamp(1.5rem,1.1rem+1.6vw,2.25rem)] leading-tight font-semibold [font-stretch:112%] text-balance">
-              {negocio.nosotros}
-            </p>
-          </div>
-          <div className="self-end">
-            <p className="text-lg text-tinta-2">{negocio.atencion}.</p>
-            <ul className="mt-4 flex flex-col text-[1.0625rem]">
-              <li>
-                <a
-                  href={linkWhatsApp(negocio)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="enlace inline-flex min-h-11 items-center"
-                >
-                  WhatsApp {negocio.whatsappVisible}
-                </a>
-              </li>
-              <li>
-                <a
-                  href={`https://www.instagram.com/${negocio.instagram}/`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="enlace inline-flex min-h-11 items-center"
-                >
-                  Instagram @{negocio.instagram}
-                </a>
-              </li>
-              <li>
-                <a
-                  href={`mailto:${negocio.mail}`}
-                  className="enlace inline-flex min-h-11 items-center break-all"
-                >
-                  {negocio.mail}
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
       {/* A medida */}
       <section className="divisor">
         <div className="ancho grid gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28">
@@ -208,6 +163,51 @@ export default async function Inicio() {
             <Link href="/catalogo" className="boton boton-linea">
               Ver el catálogo
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Nosotros */}
+      <section id="nosotros" className="divisor">
+        <div className="ancho grid gap-10 py-20 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-20 lg:py-28">
+          <div>
+            <h2 className="titular titular-l">Nosotros</h2>
+            <p className="mt-6 max-w-[46ch] text-[clamp(1.0625rem,0.95rem+0.55vw,1.375rem)] leading-relaxed font-medium text-pretty whitespace-pre-line">
+              {negocio.nosotros}
+            </p>
+          </div>
+          <div className="self-end">
+            <p className="text-lg text-tinta-2">{negocio.atencion}.</p>
+            <ul className="mt-4 flex flex-col text-[1.0625rem]">
+              <li>
+                <a
+                  href={linkWhatsApp(negocio)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="enlace inline-flex min-h-11 items-center"
+                >
+                  WhatsApp {negocio.whatsappVisible}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`https://www.instagram.com/${negocio.instagram}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="enlace inline-flex min-h-11 items-center"
+                >
+                  Instagram @{negocio.instagram}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`mailto:${negocio.mail}`}
+                  className="enlace inline-flex min-h-11 items-center break-all"
+                >
+                  {negocio.mail}
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
       </section>

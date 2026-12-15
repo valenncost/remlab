@@ -504,8 +504,7 @@ try {
   console.log("Pago con tarjeta y envío");
   await ir(panel, "/panel/ajustes");
   await panel.getByRole("heading", { name: "Cobrar en línea" }).waitFor({ timeout: 8000 });
-  ok("Mobbex elegida por defecto", await panel.getByRole("radio", { name: /Mobbex/ }).isChecked());
-  await panel.locator("label", { hasText: "Acredita en Mercado Pago" }).click();
+  ok("sin Mobbex en Ajustes", (await panel.getByText("Mobbex").count()) === 0);
   await panel.getByRole("switch", { name: "Cobrar en línea en la tienda" }).click();
   await panel.getByRole("switch", { name: "Modo prueba" }).click();
   await panel.getByRole("button", { name: "Guardar", exact: true }).click();
@@ -523,7 +522,7 @@ try {
   await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
   ok("ofrece Mercado Pago con Rapipago y Pago Fácil", (await tienda.locator("label", { hasText: "Rapipago, Pago Fácil" }).count()) === 1);
   await tienda.locator("label", { hasText: "Retiro en" }).click();
-  ok("retiro sin tarjeta Mobbex: no pide DNI ni dirección", (await tienda.getByLabel("DNI", { exact: true }).count()) === 0 && (await tienda.getByLabel("Calle").count()) === 0);
+  ok("retiro: no pide DNI ni dirección", (await tienda.getByLabel("DNI", { exact: true }).count()) === 0 && (await tienda.getByLabel("Calle").count()) === 0);
   await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
   ok("pide un mail válido", await tienda.getByText("Escribí un mail válido").isVisible());
   await completarDatos(tienda, { email: "julia@ejemplo.com", nombre: "Julia", apellido: "Ortiz", area: "291", numero: "5550303" });
@@ -543,7 +542,7 @@ try {
   });
   await foto(tienda, "16-carrito-tarjeta", true);
   await tienda.getByRole("button", { name: /^Ir a pagar/ }).click();
-  await tienda.waitForURL(/\/pedido\?c=.*status=200/, { timeout: 15000 });
+  await tienda.waitForURL(/\/pedido\?c=.*status=approved/, { timeout: 15000 });
   await tienda.getByRole("heading", { name: "¡Pago aprobado!" }).waitFor({ timeout: 10000 });
   const pagado = Number(/Pedido #(\d+)/.exec(await tienda.locator("main").innerText())[1]);
   ok(`vuelve de pagar con el pedido aprobado (#${pagado})`, (await tienda.getByText("Pagado · Tarjeta").count()) === 1);

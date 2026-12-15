@@ -65,7 +65,7 @@ export function Carrito() {
   const muestra = usePagoDeMuestra();
   const [entrega, setEntrega] = useState<Entrega>("envio");
   const [eleccionPago, setEleccionPago] = useState<FormaDePago | null>(null);
-  // Pasarela de pagos real (Mobbex). En modo prueba solo se ofrece entrando con ?demo,
+  // Pago en línea con Mercado Pago. En modo prueba solo se ofrece entrando con ?demo,
   // para que nadie de afuera "pague" con una tarjeta de prueba.
   const [pasarela, setPasarela] = useState<EstadoPasarela | null>(null);
   useEffect(() => {
@@ -98,9 +98,6 @@ export function Carrito() {
       : 0;
   const aPagar = total(tienda, lineas) - descuentoTransferencia;
   const conPasarela = pagaConTarjeta && tarjetaReal;
-  const esMercadoPago = pasarela?.proveedor === "mercadopago";
-  // Mobbex pide el DNI desde la tienda; Mercado Pago lo pide en su propia página.
-  const pideDni = conPasarela && !esMercadoPago;
   const [errores, setErrores] = useState<ErroresComprador>({});
   /** El pedido se guardó pero no se pudo abrir el pago. */
   const [faltaPagar, setFaltaPagar] = useState<{ mensaje: string; seguimiento?: string } | null>(null);
@@ -124,17 +121,11 @@ export function Carrito() {
     [
       ...(hayTarjeta
         ? [
-            tarjetaReal && esMercadoPago
-              ? {
-                  id: "tarjeta" as const,
-                  titulo: "Mercado Pago",
-                  detalle: "Tarjeta, Rapipago, Pago Fácil o dinero en cuenta",
-                }
-              : {
-                  id: "tarjeta" as const,
-                  titulo: "Tarjeta de crédito o débito",
-                  detalle: "En cuotas, con Mobbex",
-                },
+            {
+              id: "tarjeta" as const,
+              titulo: "Mercado Pago",
+              detalle: "Tarjeta, Rapipago, Pago Fácil o dinero en cuenta",
+            },
           ]
         : []),
       {
@@ -270,7 +261,7 @@ export function Carrito() {
   const alPedir = async (evento: React.FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     const datos = new FormData(evento.currentTarget);
-    const { comprador, errores: faltan } = leerComprador(datos, { entrega, pideDni });
+    const { comprador, errores: faltan } = leerComprador(datos, { entrega });
     setErrores(faltan);
     if (!comprador) {
       const primero = ORDEN_CAMPOS.find((c) => faltan[c]);
@@ -281,7 +272,7 @@ export function Carrito() {
     const nota = String(datos.get("nota") ?? "").trim();
 
     if (conPasarela) {
-      // Pago con tarjeta: se guarda el pedido (los precios los pone la base) y se abre Mobbex.
+      // Pago con tarjeta: se guarda el pedido (los precios los pone la base) y se abre Mercado Pago.
       setEnviando(true);
       setFaltaPagar(null);
       let seguimiento: string | undefined;
@@ -298,7 +289,7 @@ export function Carrito() {
           dni,
         }));
         if (!seguimiento) throw new Error("No se pudo abrir el pago. Probá de nuevo en un rato.");
-        const pago = await abrirPago({ seguimiento, email, dni });
+        const pago = await abrirPago({ seguimiento, email });
         vaciar();
         if (pago.url) window.location.assign(pago.url);
         else router.push(`/pedido?c=${seguimiento}`);
@@ -601,7 +592,6 @@ export function Carrito() {
               <DatosDelComprador
                 id={id}
                 entrega={entrega}
-                pideDni={pideDni}
                 errores={errores}
                 limpiar={(c) => setErrores((e) => ({ ...e, [c]: undefined }))}
               />
@@ -695,11 +685,8 @@ export function Carrito() {
           {preguntaPago ? (
             conPasarela ? (
               <>
-                {esMercadoPago
-                  ? "Pagás en Mercado Pago y volvés acá con el pedido confirmado."
-                  : "Pagás en Mobbex, la plataforma de pagos, y volvés acá con el pedido confirmado."}
-                {pasarela?.prueba &&
-                  ` Modo prueba: usá una tarjeta de prueba de ${esMercadoPago ? "Mercado Pago" : "Mobbex"}.`}
+                Pagás en Mercado Pago y volvés acá con el pedido confirmado.
+                {pasarela?.prueba && " Modo prueba: usá una tarjeta de prueba de Mercado Pago."}
               </>
             ) : pagaConTarjeta ? (
               "En el paso siguiente cargás la tarjeta."
