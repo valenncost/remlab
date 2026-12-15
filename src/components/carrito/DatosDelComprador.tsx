@@ -92,7 +92,7 @@ const soloDigitos = (texto: string) => texto.replace(/\D/g, "");
 /** Valida el formulario y arma los datos del comprador. Si hay errores, `comprador` es null. */
 export function leerComprador(
   datos: FormData,
-  { entrega, pideDni }: { entrega: Entrega; pideDni: boolean },
+  { entrega }: { entrega: Entrega },
 ): { comprador: Comprador | null; errores: ErroresComprador } {
   const leer = (campo: string) => String(datos.get(campo) ?? "").trim().replace(/\s+/g, " ");
   const errores: ErroresComprador = {};
@@ -125,7 +125,8 @@ export function leerComprador(
   }
 
   const dni = soloDigitos(leer("dni"));
-  const conDni = pideDni || entrega === "envio";
+  // El DNI hace falta para el envío.
+  const conDni = entrega === "envio";
   if (conDni && (dni.length < 7 || dni.length > 11)) errores.dni = "Escribí tu DNI, sin puntos.";
 
   let direccion = "";
@@ -220,17 +221,15 @@ function Campo({
 export function DatosDelComprador({
   id,
   entrega,
-  pideDni,
   errores,
   limpiar,
 }: {
   id: string;
   entrega: Entrega;
-  pideDni: boolean;
   errores: ErroresComprador;
   limpiar: (campo: CampoComprador) => void;
 }) {
-  const conDni = pideDni || entrega === "envio";
+  const conDni = entrega === "envio";
   const comun = { id, limpiar };
 
   return (

@@ -89,11 +89,11 @@ async function funcionPagos<T>(cuerpo: object): Promise<T> {
   return datos;
 }
 
-/** Si la tienda cobra con tarjeta, y si está en modo prueba (tarjetas de prueba, no se cobra). */
+/** Si la tienda cobra en línea (Mercado Pago), y si está en modo prueba (tarjetas de prueba, no se cobra). */
 export interface EstadoPasarela {
   activa: boolean;
   prueba: boolean;
-  proveedor: "mercadopago" | "mobbex";
+  proveedor: string;
 }
 
 export function leerPasarela(): Promise<EstadoPasarela | null> {
@@ -102,7 +102,7 @@ export function leerPasarela(): Promise<EstadoPasarela | null> {
 }
 
 /** Arma el cobro del pedido en la pasarela y devuelve a dónde mandar al cliente. */
-export function abrirPago(datos: { seguimiento: string; email: string; dni: string }) {
+export function abrirPago(datos: { seguimiento: string; email: string }) {
   return funcionPagos<{ url?: string; pagado?: boolean }>({ accion: "crear", ...datos });
 }
 

@@ -199,7 +199,7 @@ const pagina = `<title>Tienda REMLAB</title>
   .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
   .chips li { padding: 0.5rem 1rem; border-radius: 999px; font-size: 0.9375rem; box-shadow: inset 0 0 0 1.5px var(--linea); }
   .pasos li { display: grid; grid-template-columns: 2.75rem 1fr; padding-block: 1rem; border-top: 1px solid var(--linea); }
-  .nosotros { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem); line-height: 1.15; font-weight: 600; font-stretch: 112%; max-width: 24ch; text-wrap: balance; margin-top: 1.5rem; }
+  .nosotros { font-size: clamp(1.0625rem, 0.95rem + 0.55vw, 1.375rem); line-height: 1.625; font-weight: 500; max-width: 46ch; text-wrap: pretty; white-space: pre-line; margin-top: 1.5rem; }
   .contacto { display: flex; flex-direction: column; gap: 0.35rem; font-size: 1.0625rem; margin-top: 1rem; }
   .contacto a { min-height: 2.75rem; display: inline-flex; align-items: center; width: fit-content; }
   .copiable { user-select: all; overflow-wrap: anywhere; }

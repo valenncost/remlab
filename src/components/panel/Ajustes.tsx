@@ -238,8 +238,12 @@ function DatosDelNegocio({ datos, alGuardar }: { datos: DatosAjustes; alGuardar:
             <Campo etiqueta="Descripción" ayuda="La usa Google y el pie de la tienda." className="sm:col-span-2">
               <textarea rows={2} maxLength={300} {...texto("descripcion")} className={`${campo} resize-y`} />
             </Campo>
-            <Campo etiqueta="Nosotros" className="sm:col-span-2">
-              <textarea rows={2} maxLength={400} {...texto("nosotros")} className={`${campo} resize-y`} />
+            <Campo
+              etiqueta="Nosotros"
+              ayuda={`${n.nosotros.length} de 450 caracteres. Se ve al final del inicio, antes del pie.`}
+              className="sm:col-span-2"
+            >
+              <textarea rows={4} maxLength={450} {...texto("nosotros")} className={`${campo} resize-y`} />
             </Campo>
             <Campo etiqueta="Atención" ayuda="Ejemplo: Atención por WhatsApp, 24 hs">
               <input maxLength={80} {...texto("atencion")} />

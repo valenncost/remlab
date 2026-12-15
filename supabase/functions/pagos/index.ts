@@ -1,6 +1,6 @@
-// Función "pagos" de Supabase: cobra con tarjeta (y lo que ofrezca la pasarela: cuotas,
-// Rapipago, Pago Fácil, QR…) por Mercado Pago (Checkout Pro) o por Mobbex, según lo que
-// esté elegido en el panel (Ajustes → Cobrar con tarjeta).
+// Función "pagos" de Supabase: cobra en línea por Mercado Pago (Checkout Pro): tarjetas,
+// cuotas, Rapipago, Pago Fácil y dinero en cuenta. Se configura en el panel
+// (Ajustes → Cobrar en línea).
 //
 // · accion "crear": la tienda la llama con el código de seguimiento del pedido recién
 //   guardado; se arma el cobro con el total que dice la base (nunca el que manda el
@@ -10,7 +10,6 @@
 //   pregunta a la pasarela con nuestras credenciales y recién ahí se marca cobrado.
 //
 // Las credenciales las carga el panel en pasarela_config, que solo lee el servidor.
-// Mobbex en modo prueba y sin credenciales propias usa las de prueba que publica Mobbex.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
@@ -18,14 +17,7 @@ const base = createClient(URL_BASE, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, 
   auth: { persistSession: false },
 });
 const URL_FUNCION = `${URL_BASE}/functions/v1/pagos`;
-const MOBBEX = "https://api.mobbex.com";
 const MERCADOPAGO = "https://api.mercadopago.com";
-
-/** Credenciales públicas de prueba de Mobbex (https://mobbex.dev/en-first-steps). No cobran de verdad. */
-const PRUEBA_MOBBEX = {
-  apiKey: "zJ8LFTBX6Ba8D611e9io13fDZAwj0QmKO1Hn1yIj",
-  token: "d31f0721-2f85-44e7-bcc6-15e19d1a53cc",
-};
 
 /** A dónde se vuelve después de pagar. Las pasarelas no aceptan direcciones locales (localhost). */
 const SITIOS = [/^https:\/\/(www\.)?remlab3d\.com$/];
@@ -39,12 +31,7 @@ const CORS = {
 const responder = (datos: unknown, estado = 200) =>
   new Response(JSON.stringify(datos), { status: estado, headers: { ...CORS, "Content-Type": "application/json" } });
 
-type Proveedor = "mercadopago" | "mobbex";
-
 interface Config {
-  proveedor: Proveedor;
-  api_key: string;
-  access_token: string;
   mp_access_token: string;
   prueba: boolean;
   activa: boolean;
@@ -53,21 +40,16 @@ interface Config {
 async function leerConfig(): Promise<Config> {
   const { data, error } = await base
     .from("pasarela_config")
-    .select("proveedor,api_key,access_token,mp_access_token,prueba,activa")
+    .select("mp_access_token,prueba,activa")
     .eq("id", 1)
     .single();
   if (error) throw error;
   return data as Config;
 }
 
-/** Cabeceras para hablar con la pasarela elegida, o null si faltan credenciales. */
+/** Cabeceras para hablar con Mercado Pago, o null si falta el access token. */
 function credenciales(c: Config): Record<string, string> | null {
-  if (c.proveedor === "mercadopago") {
-    return c.mp_access_token ? { Authorization: `Bearer ${c.mp_access_token}` } : null;
-  }
-  if (c.api_key && c.access_token) return { "x-api-key": c.api_key, "x-access-token": c.access_token };
-  if (c.prueba) return { "x-api-key": PRUEBA_MOBBEX.apiKey, "x-access-token": PRUEBA_MOBBEX.token };
-  return null;
+  return c.mp_access_token ? { Authorization: `Bearer ${c.mp_access_token}` } : null;
 }
 
 interface Pedido {
@@ -98,7 +80,7 @@ async function avisarPago(pedidoId: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Cómo está el pago en cada pasarela                                  */
+/* Cómo está el pago en Mercado Pago                                   */
 /* ------------------------------------------------------------------ */
 
 interface Consulta {
@@ -106,53 +88,6 @@ interface Consulta {
   pagada?: { operacion: string };
   /** Texto del último estado, para mostrar. */
   estado: string;
-}
-
-const MOBBEX_PAGADO = new Set(["200", "300", "301", "302"]);
-const MOBBEX_TEXTO: Record<string, string> = {
-  "0": "Sin pagar",
-  "1": "Pendiente",
-  "2": "Pendiente",
-  "3": "Autorizado",
-  "100": "En revisión",
-  "200": "Aprobado",
-  "300": "Acreditado",
-  "301": "Liquidado",
-  "302": "Conciliado",
-  "400": "Rechazado",
-  "401": "Vencido",
-  "402": "Abandonado",
-  "403": "Falló",
-  "601": "Cancelado",
-  "602": "Devuelto",
-};
-
-async function consultarMobbex(pedido: Pedido, config: Config, claves: Record<string, string>): Promise<Consulta | null> {
-  const url = new URL(`${MOBBEX}/p/entity/operations`);
-  url.searchParams.set("page", "0");
-  url.searchParams.set("limit", "20");
-  url.searchParams.set("reference", pedido.id);
-  if (config.prueba) url.searchParams.set("test", "true");
-  const respuesta = await fetch(url, { headers: claves });
-  const cuerpo = await respuesta.json().catch(() => null);
-  if (!respuesta.ok || !cuerpo?.result) {
-    console.error("Mobbex no respondió la consulta", respuesta.status, JSON.stringify(cuerpo)?.slice(0, 300));
-    return null;
-  }
-  const codigoDe = (o: Record<string, unknown>) => {
-    const s = o.status as unknown;
-    return s && typeof s === "object" ? String((s as { code?: unknown }).code ?? "") : String(s ?? "");
-  };
-  const operaciones: Record<string, unknown>[] = (cuerpo.data?.docs ?? []).filter(
-    (o: Record<string, unknown>) =>
-      String(o.reference ?? "") === pedido.id && Math.abs(Number(o.total ?? 0) - pedido.total) < 1,
-  );
-  const pagada = operaciones.find((o) => MOBBEX_PAGADO.has(codigoDe(o)));
-  if (pagada) return { pagada: { operacion: String(pagada.uid ?? pagada.id ?? "") }, estado: "Aprobado" };
-  const codigo = operaciones[0] ? codigoDe(operaciones[0]) : "";
-  return {
-    estado: codigo ? (MOBBEX_TEXTO[codigo] ?? (codigo.startsWith("41") ? "Rechazado" : `Estado ${codigo}`)) : "",
-  };
 }
 
 const MP_TEXTO: Record<string, string> = {
@@ -196,10 +131,7 @@ async function verificar(pedido: Pedido): Promise<{ pago: string; estado: string
   const claves = credenciales(config);
   if (!claves) return { pago: pedido.pago, estado: "" };
 
-  const consulta =
-    config.proveedor === "mercadopago"
-      ? await consultarMercadoPago(pedido, claves)
-      : await consultarMobbex(pedido, config, claves);
+  const consulta = await consultarMercadoPago(pedido, claves);
   if (!consulta) return { pago: pedido.pago, estado: "" };
 
   if (consulta.pagada) {
@@ -211,7 +143,7 @@ async function verificar(pedido: Pedido): Promise<{ pago: string; estado: string
         // Los pagos en modo prueba quedan marcados: no entró plata.
         medio_pago: `Tarjeta${prueba}`,
         pasarela_estado: `Aprobado${prueba}`,
-        pasarela_operacion: `${config.proveedor === "mercadopago" ? "Mercado Pago" : "Mobbex"} ${consulta.pagada.operacion}`,
+        pasarela_operacion: `Mercado Pago ${consulta.pagada.operacion}`,
       })
       .eq("id", pedido.id)
       .eq("pago", "pendiente")
@@ -232,30 +164,6 @@ async function pedidoPorSeguimiento(codigo: unknown): Promise<Pedido | null> {
   if (typeof codigo !== "string" || !/^[0-9a-f-]{36}$/i.test(codigo)) return null;
   const { data } = await base.from("pedidos").select(COLUMNAS).eq("seguimiento", codigo).maybeSingle();
   return (data as Pedido) ?? null;
-}
-
-async function cobroMobbex(pedido: Pedido, config: Config, claves: Record<string, string>, datos: Datos) {
-  const respuesta = await fetch(`${MOBBEX}/p/checkout`, {
-    method: "POST",
-    headers: { ...claves, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      total: pedido.total,
-      currency: "ARS",
-      description: `Pedido #${pedido.numero} · REMLAB`,
-      reference: pedido.id,
-      test: config.prueba,
-      return_url: datos.vuelta,
-      webhook: `${URL_FUNCION}?webhook=1`,
-      timeout: 60,
-      customer: { email: datos.email, name: pedido.nombre, identification: datos.dni, phone: pedido.telefono },
-    }),
-  });
-  const cuerpo = await respuesta.json().catch(() => null);
-  if (!respuesta.ok || !cuerpo?.result || !cuerpo?.data?.url) {
-    console.error("Mobbex no creó el pago", respuesta.status, JSON.stringify(cuerpo)?.slice(0, 400));
-    return null;
-  }
-  return String(cuerpo.data.url);
 }
 
 async function cobroMercadoPago(pedido: Pedido, claves: Record<string, string>, datos: Datos) {
@@ -290,7 +198,6 @@ async function cobroMercadoPago(pedido: Pedido, claves: Record<string, string>, 
 
 interface Datos {
   email: string;
-  dni: string;
   vuelta: string;
 }
 
@@ -306,21 +213,13 @@ async function crear(req: Request, entrada: Record<string, unknown>) {
   if (pedido.total <= 0) return responder({ error: "El pedido no tiene un total para cobrar." }, 409);
 
   const email = String(entrada.email ?? "").trim().toLowerCase();
-  const dni = String(entrada.dni ?? "").replace(/\D/g, "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return responder({ error: "Revisá el mail." }, 400);
-  // Mobbex pide el DNI; Mercado Pago lo pide en su propia página.
-  if (config.proveedor === "mobbex" && (dni.length < 7 || dni.length > 9)) {
-    return responder({ error: "Revisá el DNI." }, 400);
-  }
 
   const origen = req.headers.get("origin") ?? "";
   const sitio = SITIOS.some((r) => r.test(origen)) ? origen : SITIO;
-  const datos: Datos = { email, dni, vuelta: `${sitio}/pedido?c=${entrada.seguimiento}` };
+  const datos: Datos = { email, vuelta: `${sitio}/pedido?c=${entrada.seguimiento}` };
 
-  const url =
-    config.proveedor === "mercadopago"
-      ? await cobroMercadoPago(pedido, claves, datos)
-      : await cobroMobbex(pedido, config, claves, datos);
+  const url = await cobroMercadoPago(pedido, claves, datos);
   if (!url) return responder({ error: "No se pudo abrir el pago. Probá de nuevo en un rato." }, 502);
 
   await base
@@ -342,17 +241,13 @@ async function pedidoDelAviso(url: URL, texto: string): Promise<string | null> {
   } catch {
     aviso = Object.fromEntries(new URLSearchParams(texto));
   }
-  // Mobbex: trae la referencia (el id del pedido).
-  const referencia = String(aviso?.data?.payment?.reference ?? aviso?.data?.checkout?.reference ?? "");
-  if (/^[0-9a-f-]{36}$/i.test(referencia)) return referencia;
-
   // Mercado Pago: trae el id del pago; se le pide el pago y de ahí sale el pedido.
   const tipo = String(aviso?.type ?? aviso?.topic ?? url.searchParams.get("type") ?? url.searchParams.get("topic") ?? "");
   const idPago = String(aviso?.data?.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "");
   if (tipo !== "payment" || !/^\d+$/.test(idPago)) return null;
   const config = await leerConfig();
   const claves = credenciales(config);
-  if (config.proveedor !== "mercadopago" || !claves) return null;
+  if (!claves) return null;
   const respuesta = await fetch(`${MERCADOPAGO}/v1/payments/${idPago}`, { headers: claves });
   const pago = await respuesta.json().catch(() => null);
   const externa = String(pago?.external_reference ?? "");

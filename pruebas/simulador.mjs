@@ -251,8 +251,8 @@ const clavePush = (() => {
   return ecdh.getPublicKey("base64url");
 })();
 // La función "pagos" de Supabase, simulada: el pago con tarjeta sale aprobado al instante
-// (como si el cliente hubiera pagado en Mobbex y Mobbex hubiera avisado) y se vuelve a la
-// página del pedido con ?status=200, igual que desde Mobbex.
+// (como si el cliente hubiera pagado en Mercado Pago y Mercado Pago hubiera avisado) y se vuelve a la
+// página del pedido con ?status=approved, igual que desde Mercado Pago.
 async function funcionPagos(pedido, respuesta) {
   const datos = JSON.parse((await leer(pedido)).toString("utf8") || "{}");
   const { rows } = await db.query("select id, pago from public.pedidos where seguimiento::text = $1", [String(datos.seguimiento ?? "")]);
@@ -265,7 +265,7 @@ async function funcionPagos(pedido, respuesta) {
       [rows[0].id, String(datos.email ?? "")],
     );
     const origen = pedido.headers.origin ?? "http://localhost:3111";
-    return responder(respuesta, 200, { url: `${origen}/pedido?c=${datos.seguimiento}&status=200&type=card&transactionId=SIM` });
+    return responder(respuesta, 200, { url: `${origen}/pedido?c=${datos.seguimiento}&status=approved&payment_id=SIM` });
   }
   if (datos.accion === "verificar") return responder(respuesta, 200, { pago: rows[0].pago, estado: rows[0].pago === "pagado" ? "Aprobado" : "" });
   responder(respuesta, 400, { error: "Acción desconocida" });
