@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HeroImpresion } from "@/components/inicio/HeroImpresion";
+import { BloqueNavidad } from "@/components/navidad/BloqueNavidad";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
 import { IconoFlecha } from "@/components/sitio/Iconos";
-import { productosEstrella } from "@/lib/catalogo";
+import { navidad } from "@/data/navidad";
+import { piezasDeNavidad, productosEstrella } from "@/lib/catalogo";
 import { precio } from "@/lib/formato";
 import { obtenerTienda } from "@/lib/tienda";
 import { linkWhatsApp } from "@/lib/whatsapp";
@@ -26,8 +28,11 @@ export default async function Inicio() {
     <>
       <HeroImpresion frase={negocio.frase} />
 
+      {navidad.activa && <BloqueNavidad piezas={piezasDeNavidad(tienda).slice(0, 4)} />}
+
       {/* Piezas estrella */}
-      <section id="piezas" className="ancho py-20 lg:py-28">
+      <section id="piezas" className={navidad.activa ? "divisor" : undefined}>
+        <div className="ancho py-20 lg:py-28">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <h2 className="titular titular-l">
             Piezas <span className="text-rojo-vivo">estrella</span>
@@ -46,6 +51,7 @@ export default async function Inicio() {
             </li>
           ))}
         </ul>
+        </div>
       </section>
 
       {/* A medida */}

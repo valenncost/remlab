@@ -76,6 +76,16 @@ Escala: `titular-xl` (hasta 96 px, títulos de página), `titular-l` (hasta 60 p
 - Efectos de hover solo en dispositivos con mouse.
 - Con "reducir movimiento" activado: la impresora queda quieta con la pieza terminada, las piezas no giran solas, las entradas pasan a ser un fundido y el fondo queda fijo (puntos quietos, sin resplandor ni destellos).
 
+## Navidad (`/navidad`)
+
+Es de temporada: se prende y se apaga desde `src/data/navidad.ts`, donde también está qué piezas van.
+
+- **La idea es la misma del inicio:** el pico imprime un arbolito capa por capa con el scroll. Al terminar sube el cabezal, se cuelgan las bolas, se prenden las luces y la nieve se queda en las ramas. El árbol, los regalos y la nieve están hechos por código (`escena-arbol.ts`): no usan los archivos de ningún producto.
+- **No cambia la identidad:** fondo negro, rojo para la acción y la segunda mitad del título. El verde, el dorado y el blanco son filamento; la luz cálida sale solo de las luces del árbol.
+- En el inicio va el mismo árbol en un bloque sin fijar. Las dos escenas 3D nunca quedan prendidas a la vez: cada una existe solo cerca de la pantalla.
+- **Las piezas giran 360° en video** (`public/navidad/<slug>.mp4`, con su primer cuadro en `.webp`), hecho con los archivos de impresión reales. Se usa video y no el modelo 3D para no publicar los archivos de los autores. Giran mientras están a la vista: es la única grilla donde se mueve más de una a la vez.
+- Sin placa de video va una foto de la escena (`arbol-compu.webp` y `arbol-celu.webp`): si cambia la escena, hay que sacarlas de nuevo. Con "reducir movimiento", el árbol aparece terminado y las piezas quietas.
+
 ## Voz
 
 Español rioplatense, de vos. Frases cortas que dicen qué es la pieza y qué hace. Los botones nombran la acción ("Agregar al carrito", "Pedir una pieza a medida"). Los errores dicen qué falta y cómo seguir. Nada inventado: sin reseñas, cifras ni clientes que no existan.

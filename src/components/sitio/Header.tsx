@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { navidad } from "@/data/navidad";
 import { lineasVigentes, unidades, useCarrito } from "@/lib/carrito";
 import { IconoBolsa, IconoCerrar, IconoMenu } from "./Iconos";
 import { Logo } from "./Logo";
 import { useTienda } from "./ProveedorTienda";
 
 const ENLACES = [
+  ...(navidad.activa ? [{ href: "/navidad", texto: "Navidad" }] : []),
   { href: "/catalogo", texto: "Catálogo" },
   { href: "/personalizados", texto: "Personalizados" },
   { href: "/#nosotros", texto: "Nosotros" },
