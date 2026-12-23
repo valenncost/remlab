@@ -4,6 +4,7 @@ import { FondoVivo } from "./FondoVivo";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { ProveedorTienda } from "./ProveedorTienda";
+import { ViajeEstelar } from "./ViajeEstelar";
 
 /**
  * Todo lo que rodea a una página de la tienda pública: datos de la marca para Google,
@@ -54,6 +55,7 @@ export async function MarcoTienda({ children }: { children: React.ReactNode }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(datosDeLaMarca).replace(/</g, "\\u003c") }}
       />
       <FondoVivo />
+      <ViajeEstelar />
       <Header whatsapp={linkWhatsApp(negocio)} />
       <main id="contenido" className="flex-1">
         {children}
