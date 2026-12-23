@@ -181,15 +181,25 @@ export function FichaProducto({ producto }: { producto: Producto }) {
             ) : (
               typeof vista === "number" &&
               fotos[vista] && (
-                // eslint-disable-next-line @next/next/no-img-element -- foto ya optimizada en WebP
-                <img
-                  key={fotos[vista].grande}
-                  src={fotos[vista].grande}
-                  alt={`${producto.nombre}, foto ${vista + 1} de ${fotos.length}`}
-                  decoding="async"
-                  fetchPriority={vista === 0 ? "high" : "auto"}
-                  className="absolute inset-0 size-full animate-[aparecer_260ms_ease-out] object-contain"
-                />
+                <div key={fotos[vista].grande} className="absolute inset-0 animate-[aparecer_260ms_ease-out]">
+                  {/* La foto entra entera; lo que sobra del cuadrado se llena con la misma foto desenfocada. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada */}
+                  <img
+                    src={fotos[vista].mini}
+                    alt=""
+                    aria-hidden
+                    decoding="async"
+                    className="absolute inset-0 size-full scale-125 object-cover blur-2xl"
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- foto ya optimizada en WebP */}
+                  <img
+                    src={fotos[vista].grande}
+                    alt={`${producto.nombre}, foto ${vista + 1} de ${fotos.length}`}
+                    decoding="async"
+                    fetchPriority={vista === 0 ? "high" : "auto"}
+                    className="absolute inset-0 size-full object-contain"
+                  />
+                </div>
               )
             )}
             <span className="dato pointer-events-none absolute top-3 left-3 rounded-md bg-fondo/75 px-2 py-1 text-tinta backdrop-blur-sm">

@@ -83,10 +83,19 @@ export function Footer({ negocio }: { negocio: Negocio }) {
       </div>
 
       <div className="border-t border-linea">
-        <div className="ancho py-6 text-[0.8125rem] text-tinta-2">
-          <p>
+        <div className="ancho flex flex-wrap items-center gap-x-6 gap-y-2 py-5 text-[0.875rem] text-tinta-2">
+          <p className="mr-auto">
             {negocio.nombre} · {negocio.dominio}
           </p>
+          <Link href="/terminos" className="enlace inline-flex min-h-11 items-center hover:text-tinta">
+            Términos
+          </Link>
+          <Link href="/privacidad" className="enlace inline-flex min-h-11 items-center hover:text-tinta">
+            Privacidad
+          </Link>
+          <Link href="/arrepentimiento" className="boton boton-linea boton-chico">
+            Botón de arrepentimiento
+          </Link>
         </div>
       </div>
     </footer>

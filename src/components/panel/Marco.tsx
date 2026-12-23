@@ -8,7 +8,7 @@ import { Logo } from "@/components/sitio/Logo";
 import { registrarServiceWorker } from "@/lib/panel/app";
 import { base } from "@/lib/panel/base";
 import { BotonInstalar } from "./App";
-import { Acceso, ErrorDeSesion, NuevaClave, SinConexion, SinPermiso } from "./Acceso";
+import { Acceso, ErrorDeSesion, NuevaClave, PrimerAcceso, SinConexion, SinPermiso } from "./Acceso";
 import {
   IconoAjustes,
   IconoArchivos,
@@ -205,6 +205,8 @@ function Puerta({ children }: { children: React.ReactNode }) {
       return <SinConexion />;
     case "afuera":
       return <Acceso />;
+    case "invitacion":
+      return <PrimerAcceso />;
     case "nueva-clave":
       return <NuevaClave />;
     case "sin-permiso":

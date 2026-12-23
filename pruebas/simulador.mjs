@@ -15,7 +15,7 @@ const db = new PGlite();
 
 // Lo que Supabase ya trae y el esquema da por hecho.
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role supabase_auth_admin nologin;
   create schema auth;
   create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
   create function auth.uid() returns uuid language sql stable as $$
@@ -43,8 +43,10 @@ async function crearUsuario(email, enPanel, nombre) {
   const usuario = { id: randomUUID(), email, clave: randomBytes(9).toString("base64url") };
   usuarios.set(email, usuario);
   await db.exec(`
+    -- El registro está cerrado: el mail tiene que estar habilitado antes de crear la cuenta.
+    insert into public.panel_usuarios (email, nombre, duenio) values ('${email}', '${nombre}', true);
     insert into auth.users values ('${usuario.id}', '${email}', now());
-    ${enPanel ? `insert into public.panel_usuarios (email, nombre) values ('${email}', '${nombre}');` : ""}
+    ${enPanel ? "" : `delete from public.panel_usuarios where email = '${email}';`}
   `);
 }
 await crearUsuario("panel@remlab.test", true, "Vale Prueba");
@@ -205,6 +207,18 @@ async function sesion(pedido, respuesta, usuario, url) {
       ? responder(respuesta, 200, abrirSesion(u))
       : responder(respuesta, 400, { error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
   }
+  // Links de acceso: la llave sirve una sola vez.
+  if (ruta === "verify") {
+    const u = llavesDeAcceso.get(cuerpo.token_hash);
+    if (!u) return responder(respuesta, 403, { error_code: "otp_expired", msg: "Email link is invalid or has expired" });
+    llavesDeAcceso.delete(cuerpo.token_hash);
+    return responder(respuesta, 200, abrirSesion(u));
+  }
+  if (ruta === "user" && pedido.method === "PUT" && usuario) {
+    const { password } = JSON.parse((await leer(pedido)).toString("utf8") || "{}");
+    if (password) usuario.clave = password;
+    return responder(respuesta, 200, datosDeUsuario(usuario));
+  }
   if (ruta === "user") return usuario ? responder(respuesta, 200, datosDeUsuario(usuario)) : responder(respuesta, 401, { msg: "invalid JWT" });
   if (ruta === "logout") return responder(respuesta, 204, null);
   if (ruta === "signup") return responder(respuesta, 200, { id: randomUUID(), email: cuerpo.email, confirmation_sent_at: new Date().toISOString() });
@@ -261,6 +275,25 @@ const clavePush = (() => {
   ecdh.generateKeys();
   return ecdh.getPublicKey("base64url");
 })();
+// La función "accesos" de Supabase, simulada: los dueños suman gente y reciben la llave del link.
+const llavesDeAcceso = new Map();
+async function funcionAccesos(pedido, respuesta, usuario) {
+  const duenio = usuario && (await conRol(usuario, () => db.query("select privado.es_duenio() as si"))).rows[0].si;
+  if (!duenio) return responder(respuesta, 403, { error: "Solo los dueños pueden dar acceso." });
+  const { email, nombre } = JSON.parse((await leer(pedido)).toString("utf8") || "{}");
+  await db.query("insert into public.panel_usuarios (email, nombre) values ($1, $2) on conflict do nothing", [email, nombre]);
+  let cuenta = usuarios.get(email);
+  const tipo = cuenta ? "recovery" : "invite";
+  if (!cuenta) {
+    cuenta = { id: randomUUID(), email, clave: randomBytes(9).toString("base64url") };
+    usuarios.set(email, cuenta);
+    await db.query("insert into auth.users values ($1, $2, now())", [cuenta.id, email]);
+  }
+  const llave = randomBytes(16).toString("hex");
+  llavesDeAcceso.set(llave, cuenta);
+  responder(respuesta, 200, { llave, tipo });
+}
+
 // La función "pagos" de Supabase, simulada: el pago con tarjeta sale aprobado al instante
 // (como si el cliente hubiera pagado en Mercado Pago y Mercado Pago hubiera avisado) y se vuelve a la
 // página del pedido con ?status=approved, igual que desde Mercado Pago.
@@ -327,6 +360,7 @@ http
       else if (url.pathname.startsWith("/auth/v1/")) await sesion(pedido, respuesta, usuario, url);
       else if (url.pathname.startsWith("/storage/v1/object/")) await archivos(pedido, respuesta, usuario, url);
       else if (url.pathname === "/functions/v1/avisos") await funcionAvisos(pedido, respuesta, usuario);
+      else if (url.pathname === "/functions/v1/accesos") await funcionAccesos(pedido, respuesta, usuario);
       else if (url.pathname === "/functions/v1/pagos") await funcionPagos(pedido, respuesta);
       // Solo para las pruebas: los avisos de pedido que la base le pidió mandar a la función.
       else if (url.pathname === "/prueba/avisos")

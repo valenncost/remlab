@@ -1,17 +1,17 @@
 "use client";
 
-// Pantallas de ingreso al panel: entrar, crear el acceso, recuperar y cambiar la contraseña.
+// Pantallas de ingreso al panel: entrar, recuperar y cambiar la contraseña, y abrir un link de acceso.
+// Nadie se registra solo: los accesos nuevos se dan desde Ajustes → Usuarios.
 import { useState } from "react";
 import { Logo } from "@/components/sitio/Logo";
 import { base } from "@/lib/panel/base";
 import { Campo, campo } from "./ui";
 import { useSesion } from "./Sesion";
 
-type Modo = "entrar" | "crear" | "recuperar";
+type Modo = "entrar" | "recuperar";
 
 const TITULOS: Record<Modo, string> = {
   entrar: "Entrar al panel",
-  crear: "Crear mi acceso",
   recuperar: "Recuperar la contraseña",
 };
 
@@ -76,19 +76,6 @@ export function Acceso() {
       if (modo === "entrar") {
         const { error: falla } = await base().auth.signInWithPassword({ email, password: clave });
         if (falla) setError(traducir(falla.message));
-      } else if (modo === "crear") {
-        const { data, error: falla } = await base().auth.signUp({
-          email,
-          password: clave,
-          options: { emailRedirectTo: vuelta },
-        });
-        if (falla) setError(traducir(falla.message));
-        else if (!data.session) {
-          setAviso(
-            "Te mandamos un mail para confirmar la cuenta. Abrilo, tocá el botón y después entrá acá con tu mail y tu contraseña.",
-          );
-          setModo("entrar");
-        }
       } else {
         const { error: falla } = await base().auth.resetPasswordForEmail(email, { redirectTo: vuelta });
         if (falla) setError(traducir(falla.message));
@@ -105,7 +92,6 @@ export function Acceso() {
     <Marco titulo={TITULOS[modo]}>
       <p className="mt-2 text-tinta-2">
         {modo === "entrar" && "Pedidos, productos y datos de la tienda."}
-        {modo === "crear" && "Solo para los mails habilitados por quien administra la tienda."}
         {modo === "recuperar" && "Te mandamos un link para elegir una contraseña nueva."}
       </p>
 
@@ -123,11 +109,11 @@ export function Acceso() {
           />
         </Campo>
         {modo !== "recuperar" && (
-          <Campo etiqueta="Contraseña" ayuda={modo === "crear" ? "Al menos 8 caracteres." : undefined}>
+          <Campo etiqueta="Contraseña">
             <input
               name="clave"
               type="password"
-              autoComplete={modo === "crear" ? "new-password" : "current-password"}
+              autoComplete="current-password"
               required
               className={campo}
             />
@@ -150,21 +136,14 @@ export function Acceso() {
             ? "Un momento…"
             : modo === "entrar"
               ? "Entrar"
-              : modo === "crear"
-                ? "Crear mi acceso"
-                : "Mandarme el link"}
+              : "Mandarme el link"}
         </button>
       </form>
 
       <div className="mt-6 flex flex-col items-start gap-1 text-[0.9375rem]">
         {modo !== "entrar" && (
           <button type="button" onClick={() => cambiarModo("entrar")} className="enlace min-h-11 text-tinta-2 hover:text-tinta">
-            Ya tengo acceso: entrar
-          </button>
-        )}
-        {modo !== "crear" && (
-          <button type="button" onClick={() => cambiarModo("crear")} className="enlace min-h-11 text-tinta-2 hover:text-tinta">
-            Es mi primera vez: crear mi acceso
+            Volver a entrar
           </button>
         )}
         {modo !== "recuperar" && (
@@ -202,6 +181,57 @@ export function NuevaClave() {
           {ocupado ? "Guardando…" : "Guardar y entrar"}
         </button>
       </form>
+    </Marco>
+  );
+}
+
+/**
+ * Para quien abre el link de acceso que le pasaron desde Ajustes → Usuarios. El link sirve una
+ * sola vez y se usa recién al guardar, así la vista previa de WhatsApp no lo gasta.
+ */
+export function PrimerAcceso() {
+  const { invitacion, cerrarInvitacion } = useSesion();
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [usado, setUsado] = useState(false);
+
+  const alEnviar = async (evento: React.FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    if (!invitacion) return;
+    const clave = String(new FormData(evento.currentTarget).get("clave") ?? "");
+    setError("");
+    if (clave.length < 8) return setError("La contraseña tiene que tener al menos 8 caracteres.");
+    setOcupado(true);
+    try {
+      if (!usado) {
+        const { error: falla } = await base().auth.verifyOtp({ token_hash: invitacion.llave, type: invitacion.tipo });
+        if (falla) return setError("Este link ya se usó o venció. Pedile uno nuevo a quien te dio el acceso.");
+        setUsado(true);
+      }
+      const { error: falla } = await base().auth.updateUser({ password: clave });
+      if (falla) return setError(traducir(falla.message));
+      cerrarInvitacion();
+    } catch (falla) {
+      setError(traducir(falla instanceof Error ? falla.message : String(falla)));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <Marco titulo="Te dieron acceso al panel">
+      <p className="mt-2 text-tinta-2">Elegí tu contraseña. Después entrás con tu mail y esta contraseña.</p>
+      <form onSubmit={alEnviar} noValidate className="mt-7 flex flex-col gap-4">
+        <Campo etiqueta="Contraseña" ayuda="Al menos 8 caracteres." error={error || undefined}>
+          <input name="clave" type="password" autoComplete="new-password" required className={campo} />
+        </Campo>
+        <button type="submit" disabled={ocupado} className="boton boton-rojo w-full">
+          {ocupado ? "Guardando…" : "Guardar y entrar"}
+        </button>
+      </form>
+      <button type="button" onClick={cerrarInvitacion} className="enlace mt-6 min-h-11 text-[0.9375rem] text-tinta-2 hover:text-tinta">
+        Ya tengo contraseña: entrar
+      </button>
     </Marco>
   );
 }

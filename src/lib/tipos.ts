@@ -104,6 +104,8 @@ export interface Negocio {
   /** Pago por transferencia: descuento (en %) y los datos de la cuenta que ve el cliente al pedir. */
   transferencia: { descuento: number; alias: string; cbu: string; titular: string; banco: string };
   cambios: string;
+  /** Quién factura. Vacíos hasta que se cargan en Ajustes; van en los términos. */
+  legales: { titular: string; cuit: string; domicilio: string };
   personalizados: {
     hacen: string[];
     cotizanPor: string[];

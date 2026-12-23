@@ -89,6 +89,18 @@ async function funcionPagos<T>(cuerpo: object): Promise<T> {
   return datos;
 }
 
+/** Guarda un pedido del botón de arrepentimiento y devuelve su código. */
+export async function pedirArrepentimiento(datos: {
+  nombre: string;
+  email: string;
+  telefono: string;
+  pedido: string;
+  motivo: string;
+}): Promise<string> {
+  if (!hayConexion) throw new Error("Sin base de datos conectada");
+  return (await rpc<{ codigo: string }>("pedir_arrepentimiento", { datos })).codigo;
+}
+
 /** Si la tienda cobra en línea (Mercado Pago), y si está en modo prueba (tarjetas de prueba, no se cobra). */
 export interface EstadoPasarela {
   activa: boolean;

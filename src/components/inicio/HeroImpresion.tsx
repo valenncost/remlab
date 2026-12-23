@@ -29,6 +29,7 @@ export function HeroImpresion({ frase }: { frase: string }) {
   const porcentajeRef = useRef<HTMLSpanElement>(null);
   const faseRef = useRef<HTMLSpanElement>(null);
   const barraRef = useRef<HTMLSpanElement>(null);
+  const sombraRef = useRef<HTMLDivElement>(null);
 
   const [cargada, setCargada] = useState(false);
   const quieto = useSinMovimiento();
@@ -58,6 +59,8 @@ export function HeroImpresion({ frase }: { frase: string }) {
               suave(0.18, 0.27, p) * (1 - suave(0.6, 0.69, p)),
               suave(0.86, 0.94, p),
             ];
+        // De cerca el gabinete claro queda detrás del texto: esta sombra lo tapa.
+        if (sombraRef.current) sombraRef.current.style.opacity = String(Math.max(opacidades[1], opacidades[2]));
         bloques.current.forEach((bloque, i) => {
           if (!bloque) return;
           const o = opacidades[i];
@@ -145,11 +148,17 @@ export function HeroImpresion({ frase }: { frase: string }) {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-linear-to-t from-fondo via-fondo/75 to-transparent md:h-full md:w-[58%] md:bg-linear-to-r md:from-fondo/90 md:via-fondo/40"
         />
 
+        <div
+          ref={sombraRef}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%] bg-[linear-gradient(to_top,var(--color-fondo)_62%,transparent)] opacity-0 md:h-full md:w-[62%] md:bg-[linear-gradient(to_right,var(--color-fondo)_38%,transparent)]"
+        />
+
         {/* Tablero de la impresión (con la foto no hay impresión que contar) */}
         <div
           hidden={foto}
           aria-hidden
-          className="dato pointer-events-none absolute top-[calc(var(--alto-header)+0.75rem)] left-5 flex flex-col items-start gap-1.5 text-tinta-2 [text-shadow:0_0_10px_rgb(0_0_0/0.9),0_1px_2px_rgb(0_0_0/0.9)] md:top-auto md:right-10 md:bottom-10 md:left-auto md:items-end"
+          className="dato pointer-events-none absolute top-[calc(var(--alto-header)+0.75rem)] left-5 flex flex-col items-start gap-1.5 rounded-lg bg-fondo/80 px-3 py-2.5 text-tinta-2 backdrop-blur-sm md:top-auto md:right-10 md:bottom-10 md:left-auto md:items-end"
         >
           <span ref={faseRef} className="text-tinta">
             En pausa
