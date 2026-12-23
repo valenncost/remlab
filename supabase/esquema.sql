@@ -714,6 +714,143 @@ revoke all on function public.ver_pedido(uuid) from public;
 grant execute on function public.ver_pedido(uuid) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
+-- Dueños, registro cerrado y botón de arrepentimiento (22/12/2026)
+-- ---------------------------------------------------------------------
+-- Dueños del panel: los únicos que suman o quitan gente.
+alter table public.panel_usuarios add column duenio boolean not null default false;
+
+create or replace function privado.es_duenio()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from auth.users a
+    join public.panel_usuarios u on u.email = lower(a.email)
+    where a.id = (select auth.uid())
+      and a.email_confirmed_at is not null
+      and u.duenio
+  );
+$$;
+revoke all on function privado.es_duenio() from public;
+grant execute on function privado.es_duenio() to authenticated;
+
+-- Los accesos nuevos los da la función "accesos" del servidor: desde el navegador solo se lee y se quita.
+drop policy "solo panel" on public.panel_usuarios;
+create policy "panel ve usuarios" on public.panel_usuarios
+  for select to authenticated using ((select privado.es_admin()));
+create policy "duenios quitan usuarios" on public.panel_usuarios
+  for delete to authenticated using ((select privado.es_duenio()) and not duenio);
+revoke insert, update on public.panel_usuarios from authenticated;
+
+-- Registro cerrado: solo se crean cuentas para los mails ya cargados en panel_usuarios.
+create or replace function privado.solo_mails_habilitados()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.panel_usuarios u where u.email = lower(coalesce(new.email, ''))) then
+    raise exception 'registro_cerrado' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function privado.solo_mails_habilitados() from public, anon, authenticated;
+grant usage on schema privado to supabase_auth_admin;
+grant execute on function privado.solo_mails_habilitados() to supabase_auth_admin;
+create trigger registro_cerrado before insert on auth.users
+  for each row execute function privado.solo_mails_habilitados();
+
+-- Botón de arrepentimiento (Disposición 954/2025): cada pedido deja un código y lo ve el panel.
+create table public.arrepentimientos (
+  id uuid primary key default gen_random_uuid(),
+  codigo text not null unique,
+  nombre text not null,
+  email text not null,
+  telefono text not null default '',
+  pedido text not null default '',
+  motivo text not null default '',
+  resuelto boolean not null default false,
+  creado timestamptz not null default now()
+);
+alter table public.arrepentimientos enable row level security;
+revoke all on public.arrepentimientos from anon, authenticated;
+grant select, update on public.arrepentimientos to authenticated;
+create policy "panel ve arrepentimientos" on public.arrepentimientos
+  for select to authenticated using ((select privado.es_admin()));
+create policy "panel resuelve arrepentimientos" on public.arrepentimientos
+  for update to authenticated
+  using ((select privado.es_admin())) with check ((select privado.es_admin()));
+
+create or replace function public.pedir_arrepentimiento(datos jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_nombre text := left(btrim(coalesce(datos ->> 'nombre', '')), 80);
+  v_email text := left(lower(btrim(coalesce(datos ->> 'email', ''))), 120);
+  v_codigo text := 'AR-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+begin
+  if char_length(v_nombre) < 2 or v_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+    raise exception 'datos_invalidos' using errcode = 'P0001';
+  end if;
+  -- Freno contra envíos automáticos en masa.
+  if (select count(*) from public.arrepentimientos where creado > now() - interval '1 hour') >= 40 then
+    raise exception 'demasiados_pedidos' using errcode = 'P0001';
+  end if;
+  insert into public.arrepentimientos (codigo, nombre, email, telefono, pedido, motivo)
+  values (v_codigo, v_nombre, v_email,
+          left(btrim(coalesce(datos ->> 'telefono', '')), 40),
+          left(btrim(coalesce(datos ->> 'pedido', '')), 40),
+          left(btrim(coalesce(datos ->> 'motivo', '')), 600));
+  return jsonb_build_object('codigo', v_codigo);
+end;
+$$;
+revoke all on function public.pedir_arrepentimiento(jsonb) from public;
+grant execute on function public.pedir_arrepentimiento(jsonb) to anon, authenticated;
+
+-- Aviso al celular, igual que con los pedidos nuevos.
+create or replace function privado.avisar_arrepentimiento()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_config public.panel_avisos_config;
+begin
+  select * into v_config from public.panel_avisos_config where id = 1;
+  if v_config.url_funcion is null or not exists (select 1 from public.panel_avisos) then
+    return new;
+  end if;
+  perform net.http_post(
+    url := v_config.url_funcion,
+    body := jsonb_build_object('accion', 'arrepentimiento', 'id', new.id),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-secreto', v_config.secreto),
+    timeout_milliseconds := 8000
+  );
+  return new;
+exception when others then
+  -- Si el aviso falla, el pedido de arrepentimiento queda guardado igual.
+  return new;
+end;
+$$;
+revoke all on function privado.avisar_arrepentimiento() from public, anon, authenticated;
+create trigger arrepentimientos_avisar after insert on public.arrepentimientos
+  for each row execute function privado.avisar_arrepentimiento();
+
+-- La configuración de la pasarela solo la puede pedir alguien con sesión (adentro ya se revisa el permiso).
+revoke execute on function public.pasarela_panel() from anon;
+revoke execute on function public.guardar_pasarela(jsonb) from anon;
+
+-- ---------------------------------------------------------------------
 -- Después de correr esto: cargar los mails que entran al panel.
---   insert into public.panel_usuarios (email, nombre) values ('mail@ejemplo.com', 'Nombre');
+--   insert into public.panel_usuarios (email, nombre, duenio) values ('mail@ejemplo.com', 'Nombre', true);
 -- ---------------------------------------------------------------------

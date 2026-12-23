@@ -6,7 +6,7 @@ Cómo se ve y se mueve la tienda, y por qué. Los valores viven en `src/app/glob
 
 **El taller de noche.** La tienda es el lugar donde está la impresora: fondo casi negro, la máquina bajo un foco de taller, con luz roja de un lado, y la pieza como único objeto con color propio.
 
-**El inicio fabrica la marca.** Hay una impresora 3D en pantalla, inspirada en la que usa REMLAB (una Snapmaker U1): un cubo abierto adelante y arriba, con cuatro cabezales que se intercambian, cuatro bobinas a los costados y la cama que baja a medida que crece la pieza. No lleva la marca del fabricante. El scroll la hace imprimir el logo "RL" de REMLAB capa por capa: la R en rojo y la L en blanco, como en el logo. Al terminar, el logo se despega de la cama y se puede girar. Los productos vienen después, más abajo.
+**El inicio fabrica la marca.** Hay una impresora 3D en pantalla, inspirada en la que usa REMLAB (una Snapmaker U1): un gabinete blanco de bordes redondeados, con marco negro, puerta de vidrio y tapa abierta arriba, con cuatro cabezales que se intercambian, cuatro bobinas a los costados y la cama que baja a medida que crece la pieza. No lleva la marca del fabricante. El scroll la hace imprimir el logo "RL" de REMLAB capa por capa: la R en rojo y la L en blanco, como en el logo. En equipos sin placa de video se muestra una foto de esa misma escena (`public/marca/impresora-compu.webp` e `impresora-celu.webp`): si cambia la impresora, hay que sacarlas de nuevo. Al terminar, el logo se despega de la cama y se puede girar. Los productos vienen después, más abajo.
 
 Reglas de esa escena:
 

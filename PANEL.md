@@ -131,16 +131,23 @@ Sirve tanto para la primera vez como para mudar todo a la cuenta del cliente.
 3. En el mismo SQL Editor, cargar los mails que van a entrar al panel:
 
    ```sql
-   insert into public.panel_usuarios (email, nombre) values
-     ('mail-de-la-persona@gmail.com', 'Nombre');
+   insert into public.panel_usuarios (email, nombre, duenio) values
+     ('mail-de-la-persona@gmail.com', 'Nombre', true);
    ```
+
+   `duenio` en `true` es para quien puede sumar y sacar gente. Después, el resto se suma desde el panel.
 
 4. **Authentication → URL Configuration → Site URL**: `https://remlab3d.com/panel`. Así el link del mail de confirmación vuelve al panel.
 5. **Project Settings → API**: copiar la **Project URL** y la **Publishable key** (o "anon public") a `src/data/conexion.ts`. Nunca la clave `service_role` ni la `secret`.
 6. Commit, armar el ZIP y redeployar en Hostinger (ver `DEPLOY.md`). No hace falta ninguna variable de entorno.
-7. Entrar a `/panel` → **Es mi primera vez** → elegir contraseña → confirmar el mail → entrar.
-8. La primera vez el panel ofrece **Cargar las piezas**: pasa a la base el catálogo y los datos del negocio de `src/data/tienda.ts`.
-9. En Ajustes → Envíos y retiro, escribir la dirección exacta del retiro.
+7. Subir la función que da los accesos: `supabase functions deploy accesos --no-verify-jwt` (ella misma revisa que quien la llama sea dueño).
+8. Crear la cuenta del primer dueño en Supabase → **Authentication → Users → Add user**, con el mismo mail del paso 3, y entrar a `/panel`.
+9. La primera vez el panel ofrece **Cargar las piezas**: pasa a la base el catálogo y los datos del negocio de `src/data/tienda.ts`.
+10. En Ajustes → Envíos y retiro, escribir la dirección exacta del retiro.
+
+### Sumar o sacar gente
+
+El panel no tiene registro. Solo los dueños pueden sumar a alguien: Ajustes → Usuarios → nombre y mail → **Dar acceso**. Sale un link de un solo uso para mandarle por WhatsApp; la persona lo abre y elige su contraseña. Si se vence o se olvidó la contraseña, **Link nuevo**. Quitar a alguien le corta el acceso en el momento.
 
 ### Sobre los mails de Supabase
 
@@ -161,7 +168,9 @@ Solo hace falta si se quiere un proyecto nuevo en vez de transferir el que está
 
 ## Seguridad
 
-- Al panel solo entran los mails cargados en Usuarios, con su contraseña y el mail confirmado.
+- Al panel solo entran los mails cargados en Usuarios. La lista la cambian solo los dueños.
+- El registro está cerrado en la base: un disparador en `auth.users` (`registro_cerrado`) rechaza cualquier cuenta cuyo mail no esté en Usuarios.
+- Los pedidos de arrepentimiento entran por una función con tope por hora y solo los lee el panel.
 - La clave que está en `conexion.ts` es pública por diseño. Lo que protege los datos son los permisos de la base: un visitante solo puede leer productos visibles, categorías, colores y datos públicos del negocio, y crear un pedido. No puede leer pedidos, clientes ni la dirección de retiro.
 - `/panel` no se indexa en buscadores.
 

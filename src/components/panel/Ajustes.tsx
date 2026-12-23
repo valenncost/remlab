@@ -26,6 +26,8 @@ import {
 interface Usuario {
   email: string;
   nombre: string;
+  /** Los dueños son los únicos que suman o quitan gente. */
+  duenio: boolean;
 }
 
 interface DatosAjustes {
@@ -44,7 +46,7 @@ async function cargarAjustes(): Promise<DatosAjustes> {
     sacar<{ valor: { direccion?: string } }[]>(b.from("ajustes_privados").select("valor").eq("id", "retiro")),
     sacar<FilaCategoria[]>(b.from("categorias").select("id,nombre,orden").order("orden").order("nombre")),
     sacar<FilaFilamento[]>(b.from("filamentos").select("id,nombre,hex,orden").order("orden").order("nombre")),
-    sacar<Usuario[]>(b.from("panel_usuarios").select("email,nombre").order("creado")),
+    sacar<Usuario[]>(b.from("panel_usuarios").select("email,nombre,duenio").order("creado")),
   ]);
   const opciones = ajustes.find((a) => a.id === "tienda")?.valor as { modelosProvisorios?: boolean } | undefined;
   return {
@@ -450,6 +452,24 @@ function DatosDelNegocio({ datos, alGuardar }: { datos: DatosAjustes; alGuardar:
           <Campo etiqueta="Cambios y devoluciones" className="mt-5">
             <textarea rows={2} maxLength={400} {...texto("cambios")} className={`${campo} resize-y`} />
           </Campo>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ["titular", "Quién factura (nombre o razón social)"],
+                ["cuit", "CUIT"],
+                ["domicilio", "Domicilio legal"],
+              ] as const
+            ).map(([clave, etiqueta]) => (
+              <Campo key={clave} etiqueta={etiqueta} ayuda={clave === "titular" ? "Los tres van en los términos." : undefined}>
+                <input
+                  maxLength={120}
+                  value={n.legales[clave]}
+                  onChange={(e) => poner({ legales: { ...n.legales, [clave]: e.target.value } })}
+                  className={campo}
+                />
+              </Campo>
+            ))}
+          </div>
         </Tarjeta>
       </div>
 
@@ -779,6 +799,30 @@ function Usuarios({ iniciales }: { iniciales: Usuario[] }) {
   const { avisar, avisarError, confirmar } = useInterfaz();
   const [lista, setLista] = useState(iniciales);
   const [nuevo, setNuevo] = useState({ email: "", nombre: "" });
+  const [ocupado, setOcupado] = useState(false);
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+
+  /** Habilita el mail (si hace falta) y trae un link de un solo uso para que elija su contraseña. */
+  const pedirLink = async (email: string, nombre: string): Promise<boolean> => {
+    setOcupado(true);
+    try {
+      const { data, error } = await base().functions.invoke<{ llave: string; tipo: string }>("accesos", {
+        body: { email, nombre },
+      });
+      if (error || !data?.llave) {
+        const respuesta = (error as { context?: Response } | null)?.context;
+        const detalle = (await respuesta?.json?.().catch(() => null)) as { error?: string } | null;
+        throw new Error(detalle?.error ?? "No se pudo crear el link. Probá de nuevo.");
+      }
+      setLink({ email, url: `${window.location.origin}/panel#acceso=${data.llave}&tipo=${data.tipo}` });
+      return true;
+    } catch (falla) {
+      avisarError(falla instanceof Error ? falla.message : String(falla));
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  };
 
   const agregar = async (evento: React.FormEvent) => {
     evento.preventDefault();
@@ -786,13 +830,10 @@ function Usuarios({ iniciales }: { iniciales: Usuario[] }) {
     const nombre = nuevo.nombre.trim();
     if (!/^\S+@\S+\.\S+$/.test(email)) return avisarError("Escribí el mail completo de la persona.");
     if (lista.some((u) => u.email === email)) return avisarError("Ese mail ya tiene acceso.");
-    try {
-      await sacar(base().from("panel_usuarios").insert({ email, nombre }));
-      setLista((l) => [...l, { email, nombre }]);
+    if (await pedirLink(email, nombre)) {
+      setLista((l) => [...l, { email, nombre, duenio: false }]);
       setNuevo({ email: "", nombre: "" });
-      avisar(`${email} ya puede crear su acceso.`);
-    } catch (falla) {
-      avisarError(falla instanceof Error ? falla.message : String(falla));
+      avisar(`${email} ya tiene acceso. Pasale el link.`);
     }
   };
 
@@ -807,6 +848,7 @@ function Usuarios({ iniciales }: { iniciales: Usuario[] }) {
     try {
       await sacar(base().from("panel_usuarios").delete().eq("email", usuario.email));
       setLista((l) => l.filter((u) => u.email !== usuario.email));
+      setLink((l) => (l?.email === usuario.email ? null : l));
       avisar("Acceso quitado.");
     } catch (falla) {
       avisarError(falla instanceof Error ? falla.message : String(falla));
@@ -817,7 +859,9 @@ function Usuarios({ iniciales }: { iniciales: Usuario[] }) {
     <div id="usuarios" className="scroll-mt-20">
       <Tarjeta titulo="Usuarios del panel">
         <p className="-mt-2 mb-4 text-[0.9375rem] text-tinta-2">
-          Los mails que pueden entrar. Cada persona entra a /panel, toca “Es mi primera vez” y elige su contraseña.
+          {yo.duenio
+            ? "Los mails que pueden entrar. Al sumar a alguien te damos un link para pasarle: lo abre, elige su contraseña y ya está adentro."
+            : "Los mails que pueden entrar. Para sumar o quitar a alguien, pedíselo a los dueños."}
         </p>
         <ul className="flex flex-col">
           {lista.map((u) => (
@@ -826,45 +870,89 @@ function Usuarios({ iniciales }: { iniciales: Usuario[] }) {
                 <p className="truncate font-medium">{u.nombre || u.email}</p>
                 {u.nombre && <p className="truncate text-[0.875rem] text-tinta-2">{u.email}</p>}
               </div>
-              {u.email === yo.email ? (
-                <span className="text-[0.875rem] text-tinta-2">Vos</span>
+              {u.email === yo.email || u.duenio ? (
+                <span className="text-[0.875rem] text-tinta-2">{u.email === yo.email ? "Vos" : "Dueño"}</span>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => void quitar(u)}
-                  aria-label={`Quitar el acceso de ${u.email}`}
-                  className="grid size-11 shrink-0 place-items-center rounded-md text-tinta-2 transition-[color,transform] duration-150 hover:text-tinta active:scale-[0.9]"
-                >
-                  <IconoBasura className="size-5" />
-                </button>
+                yo.duenio && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={ocupado}
+                      onClick={() => void pedirLink(u.email, u.nombre)}
+                      className="enlace min-h-11 text-[0.9375rem] text-tinta-2 hover:text-tinta"
+                    >
+                      Link nuevo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void quitar(u)}
+                      aria-label={`Quitar el acceso de ${u.email}`}
+                      className="grid size-11 shrink-0 place-items-center rounded-md text-tinta-2 transition-[color,transform] duration-150 hover:text-tinta active:scale-[0.9]"
+                    >
+                      <IconoBasura className="size-5" />
+                    </button>
+                  </>
+                )
               )}
             </li>
           ))}
         </ul>
-        <form onSubmit={agregar} noValidate className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
-          <input
-            type="email"
-            inputMode="email"
-            autoCapitalize="none"
-            value={nuevo.email}
-            maxLength={120}
-            placeholder="mail@ejemplo.com"
-            aria-label="Mail de la persona"
-            onChange={(e) => setNuevo((n) => ({ ...n, email: e.target.value }))}
-            className={campo}
-          />
-          <input
-            value={nuevo.nombre}
-            maxLength={60}
-            placeholder="Nombre (opcional)"
-            aria-label="Nombre de la persona"
-            onChange={(e) => setNuevo((n) => ({ ...n, nombre: e.target.value }))}
-            className={campo}
-          />
-          <button type="submit" className="boton boton-linea boton-chico">
-            Dar acceso
-          </button>
-        </form>
+        {link && (
+          <div role="status" className="mt-4 rounded-xl bg-panel-alto p-4">
+            <p className="font-semibold">Link para {link.email}</p>
+            <p className="mt-1 text-[0.9375rem] text-tinta-2">
+              Sirve una sola vez y vence en un rato. Pasáselo solo a esa persona.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`Te di acceso al panel de REMLAB. Abrí este link y elegí tu contraseña: ${link.url}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="boton boton-rojo boton-chico"
+              >
+                Mandarlo por WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() =>
+                  navigator.clipboard.writeText(link.url).then(
+                    () => avisar("Link copiado."),
+                    () => avisarError("No se pudo copiar. Mandalo por WhatsApp."),
+                  )
+                }
+                className="boton boton-linea boton-chico"
+              >
+                Copiar el link
+              </button>
+            </div>
+          </div>
+        )}
+        {yo.duenio && (
+          <form onSubmit={agregar} noValidate className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
+            <input
+              type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              value={nuevo.email}
+              maxLength={120}
+              placeholder="mail@ejemplo.com"
+              aria-label="Mail de la persona"
+              onChange={(e) => setNuevo((n) => ({ ...n, email: e.target.value }))}
+              className={campo}
+            />
+            <input
+              value={nuevo.nombre}
+              maxLength={60}
+              placeholder="Nombre (opcional)"
+              aria-label="Nombre de la persona"
+              onChange={(e) => setNuevo((n) => ({ ...n, nombre: e.target.value }))}
+              className={campo}
+            />
+            <button type="submit" disabled={ocupado} className="boton boton-linea boton-chico">
+              {ocupado ? "Un momento…" : "Dar acceso"}
+            </button>
+          </form>
+        )}
       </Tarjeta>
     </div>
   );

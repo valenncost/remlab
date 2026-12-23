@@ -89,7 +89,7 @@ const mezclar = (a: number, b: number, t: number) => a + (b - a) * t;
  */
 const TOMAS: [number, number, number, number, number, number, number][] = [
   [0.0, 1.62, 31, 71, 0.185, 0.72, 0.76],
-  [0.5, 0.98, 20, 75, 0.215, 0.46, 0.36],
+  [0.5, 1.06, 20, 75, 0.215, 0.46, 0.38],
   [0.78, 0.76, 12, 76, 0.19, 0.38, 0.28],
   [1.0, 0.6, 20, 77, 0.168, 0.29, 0.22],
 ];
@@ -963,8 +963,8 @@ export function crearEscena(o: OpcionesEscena): Escena {
     camara.lookAt(centro);
     // En pantallas anchas la máquina va a la derecha y deja el texto a la izquierda;
     // en vertical sube para dejar el texto abajo.
-    const corrimientoX = vertical ? 0 : -ancho * mezclar(0.2, 0.16, p);
-    const corrimientoY = vertical ? altoLienzo * mezclar(0.2, 0.21, p) : -altoLienzo * 0.02;
+    const corrimientoX = vertical ? 0 : -ancho * (p < 0.5 ? mezclar(0.2, 0.25, suave(0, 0.3, p)) : mezclar(0.25, 0.2, suave(0.7, 0.95, p)));
+    const corrimientoY = vertical ? altoLienzo * mezclar(0.225, 0.235, p) : -altoLienzo * 0.02;
     camara.setViewOffset(ancho, altoLienzo, corrimientoX, corrimientoY, ancho, altoLienzo);
     // La niebla acompaña a la cámara: la mesa se pierde en el fondo de la página.
     // Con el logo terminado se cierra: la máquina queda en penumbra detrás.

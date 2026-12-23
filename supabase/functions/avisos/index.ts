@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return responder({ error: "Método no permitido" }, 405);
 
-  let datos: { accion?: string; pedido_id?: string };
+  let datos: { accion?: string; pedido_id?: string; id?: string };
   try {
     datos = await req.json();
   } catch {
@@ -159,6 +159,25 @@ Deno.serve(async (req) => {
           texto: `${pedido.nombre} pagó ${pesos(pedido.total)} con tarjeta.`,
           url: `/panel/pedidos/detalle?n=${pedido.numero}`,
           etiqueta: `pago-${pedido.numero}`,
+        });
+        return responder(resultado);
+      }
+
+      // La base avisa que alguien usó el botón de arrepentimiento.
+      case "arrepentimiento": {
+        const { secreto } = await leerConfig();
+        if (req.headers.get("x-secreto") !== secreto) return responder({ error: "No autorizado" }, 401);
+        const { data: fila, error } = await base
+          .from("arrepentimientos")
+          .select("codigo,nombre,pedido")
+          .eq("id", datos.id ?? "")
+          .single();
+        if (error || !fila) return responder({ error: "No existe" }, 404);
+        const resultado = await mandar({
+          titulo: "Botón de arrepentimiento",
+          texto: `${fila.nombre} quiere devolver una compra${fila.pedido ? ` (pedido ${fila.pedido})` : ""}. Código ${fila.codigo}.`,
+          url: "/panel",
+          etiqueta: `arrepentimiento-${fila.codigo}`,
         });
         return responder(resultado);
       }

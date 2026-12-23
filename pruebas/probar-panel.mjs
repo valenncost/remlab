@@ -25,6 +25,14 @@ const entorno = {
 const next = path.join(RAIZ, "node_modules", "next", "dist", "bin", "next");
 mkdirSync(SALIDA, { recursive: true });
 
+/** Vuelve a una página ya visitada. Chrome sin ventana deja sin cerrar las precargas que salen de su caché,
+ *  así que "networkidle" no llega nunca: se espera la carga y un momento para que la página responda. */
+async function volver(pagina, url) {
+  const respuesta = await pagina.goto(url, { waitUntil: "load" });
+  await pagina.waitForTimeout(1200);
+  return respuesta;
+}
+
 const hijos = [];
 function levantar(argumentos, listo) {
   return new Promise((resolver, rechazar) => {
@@ -450,7 +458,49 @@ try {
   await panel.getByText("Color “Turquesa” creado.").waitFor({ timeout: 8000 });
   await panel.getByLabel("Mail de la persona").fill("socia@remlab.test");
   await panel.getByRole("button", { name: "Dar acceso" }).click();
-  await panel.getByText("socia@remlab.test ya puede crear su acceso.").waitFor({ timeout: 8000 });
+  await panel.getByText("socia@remlab.test ya tiene acceso. Pasale el link.").waitFor({ timeout: 8000 });
+  const mensajeAcceso = new URL(await panel.getByRole("link", { name: "Mandarlo por WhatsApp" }).getAttribute("href"));
+  const linkAcceso = mensajeAcceso.searchParams.get("text").match(/http\S+/)[0];
+  await panel.locator("#usuarios").screenshot({ path: path.join(SALIDA, "13b-usuarios.jpg"), type: "jpeg", quality: 85 });
+  const deSocia = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const socia = await deSocia.newPage();
+  escuchar(socia, "socia");
+  await socia.goto(linkAcceso, { waitUntil: "load" });
+  await socia.getByRole("heading", { name: "Te dieron acceso al panel" }).waitFor({ timeout: 8000 });
+  await foto(socia, "13c-primer-acceso");
+  await socia.getByLabel("Contraseña").fill("clave-de-prueba-1");
+  await socia.getByRole("button", { name: "Guardar y entrar" }).click();
+  await socia.getByRole("heading", { name: /^Hola/ }).or(socia.getByRole("heading", { name: "Inicio" })).first().waitFor({ timeout: 10000 });
+  ok("link de acceso: elige la contraseña y entra", !socia.url().includes("acceso="));
+  await socia.goto(`${origen}/panel/ajustes`, { waitUntil: "load" });
+  await socia.getByText("pedíselo a los dueños").waitFor({ timeout: 10000 });
+  ok("quien no es dueño no puede sumar gente", (await socia.getByRole("button", { name: "Dar acceso" }).count()) === 0);
+  await deSocia.close();
+  const otra = await (await browser.newContext()).newPage();
+  await otra.goto(linkAcceso, { waitUntil: "load" });
+  await otra.getByLabel("Contraseña").fill("clave-de-prueba-2");
+  await otra.getByRole("button", { name: "Guardar y entrar" }).click();
+  await otra.getByText("Este link ya se usó o venció.").waitFor({ timeout: 8000 });
+  ok("el link de acceso sirve una sola vez", true);
+  await otra.context().close();
+
+  // Botón de arrepentimiento: deja un código y aparece en el inicio del panel.
+  await tienda.goto(origen + "/", { waitUntil: "networkidle" });
+  await tienda.getByRole("link", { name: "Botón de arrepentimiento" }).click();
+  await tienda.getByLabel("Nombre y apellido").fill("Ana Prueba");
+  await tienda.getByLabel("Mail").fill("ana@prueba.test");
+  await tienda.getByRole("button", { name: "Pedir la devolución" }).click();
+  await tienda.getByText(/^AR-[0-9A-F]{8}$/).waitFor({ timeout: 8000 });
+  await foto(tienda, "13d-arrepentimiento");
+  const lector = await escritorio.newPage();
+  await lector.goto(`${origen}/panel`, { waitUntil: "load" });
+  await lector.getByText("Ana Prueba").waitFor({ timeout: 10000 });
+  await foto(lector, "13e-inicio-arrepentimiento");
+  await lector.getByRole("button", { name: "Marcar resuelta" }).click();
+  await lector.getByRole("button", { name: "Marcar resuelta" }).last().click();
+  await lector.getByText("Devolución resuelta.").waitFor({ timeout: 8000 });
+  ok("arrepentimiento: código, aviso en el panel y resuelto", true);
+  await lector.close();
   await panel.getByRole("button", { name: "Eliminar Lámparas" }).click();
   await panel.getByRole("button", { name: "Eliminar", exact: true }).click();
   await panel.getByText("No se puede borrar porque hay productos o pedidos que lo usan.").waitFor({ timeout: 8000 });
@@ -469,9 +519,9 @@ try {
   ok("aviso de retiro con la dirección privada", listo.includes("listo para retirar") && listo.includes("Calle de Prueba 123"), listo);
 
   console.log("Transferencia con descuento");
-  await tienda.goto(origen + "/producto/mandarina", { waitUntil: "networkidle" });
+  await volver(tienda, origen + "/producto/mandarina");
   await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
-  await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
+  await volver(tienda, origen + "/carrito");
   await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
   ok("sin cobro en línea: solo transferencia, sin coordinar por WhatsApp", (await tienda.getByText("Lo coordinamos por WhatsApp").count()) === 0 && (await tienda.locator("label", { hasText: "Tarjeta de crédito" }).count()) === 0);
   await tienda.locator("label", { hasText: "10% OFF" }).click();
@@ -516,9 +566,9 @@ try {
   await panel.locator("#tarjeta").scrollIntoViewIfNeeded();
   await foto(panel, "15-ajustes-tarjeta");
 
-  await tienda.goto(origen + "/producto/lampara-de-luna", { waitUntil: "networkidle" });
+  await volver(tienda, origen + "/producto/lampara-de-luna");
   await tienda.getByRole("button", { name: "Agregar al carrito" }).first().click();
-  await tienda.goto(origen + "/carrito", { waitUntil: "networkidle" });
+  await volver(tienda, origen + "/carrito");
   await tienda.getByText("¿Cómo pagás?").waitFor({ timeout: 8000 });
   ok("ofrece Mercado Pago con Rapipago y Pago Fácil", (await tienda.locator("label", { hasText: "Rapipago, Pago Fácil" }).count()) === 1);
   await tienda.locator("label", { hasText: "Retiro en" }).click();
@@ -566,7 +616,7 @@ try {
   ok("mensaje de despacho con código y página del pedido", despacho.includes("VC123456") && despacho.includes("/pedido?c="), despacho);
   await foto(panel, "18-pedido-enviado", true);
 
-  await tienda.goto(paginaPedido, { waitUntil: "networkidle" });
+  await volver(tienda, paginaPedido);
   await tienda.getByRole("heading", { name: "Tu pedido va en camino" }).waitFor({ timeout: 8000 });
   ok("el cliente ve el seguimiento", (await tienda.getByText("VC123456").count()) === 1 && (await tienda.getByRole("link", { name: "Seguir el envío" }).getAttribute("href")) === "https://ejemplo.com/seguimiento/VC123456");
   await foto(tienda, "19-seguimiento", true);
@@ -590,16 +640,16 @@ try {
   });
   const movil = await celular.newPage();
   escuchar(movil, "celular");
-  await movil.goto(origen + "/panel", { waitUntil: "networkidle" });
+  await volver(movil, origen + "/panel");
   await foto(movil, "20-cel-entrar");
   await entrar(movil, "panel@remlab.test");
   await movil.getByText("Últimos pedidos").waitFor({ timeout: 10000 });
   await foto(movil, "21-cel-inicio", true);
-  await movil.goto(paginaPedidoCelular(), { waitUntil: "networkidle" });
+  await volver(movil, paginaPedidoCelular());
   await movil.getByRole("heading", { name: "Tu pedido va en camino" }).waitFor({ timeout: 8000 });
   await foto(movil, "28-cel-seguimiento", true);
   ok("Seguimiento: sin scroll horizontal", (await desborde(movil)) <= 0, `${await desborde(movil)}px`);
-  await movil.goto(origen + "/panel", { waitUntil: "networkidle" });
+  await volver(movil, origen + "/panel");
   await movil.getByText("Últimos pedidos").waitFor({ timeout: 10000 });
   ok("celular: botón Instalar arriba", await movil.locator("header").getByRole("button", { name: "Instalar" }).isVisible());
   ok("Inicio: sin scroll horizontal", (await desborde(movil)) <= 0);

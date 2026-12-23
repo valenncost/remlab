@@ -22,19 +22,38 @@ interface Resumen {
   cargada: boolean;
   pedidos: Pedido[];
   productos: { precio: number | null; visible: boolean }[];
+  arrepentimientos: Arrepentimiento[];
+}
+
+interface Arrepentimiento {
+  id: string;
+  codigo: string;
+  nombre: string;
+  email: string;
+  telefono: string;
+  pedido: string;
+  motivo: string;
+  creado: string;
 }
 
 async function cargarResumen(): Promise<Resumen> {
   const ahora = Date.now();
   const desde = new Date(ahora - 90 * DIA).toISOString();
-  const [cargada, pedidos, productos] = await Promise.all([
+  const [cargada, pedidos, productos, arrepentimientos] = await Promise.all([
     baseCargada(),
     sacar<Pedido[]>(
       base().from("pedidos").select(COLUMNAS_PEDIDO).gte("creado", desde).order("creado", { ascending: false }).limit(1000),
     ),
     sacar<Resumen["productos"]>(base().from("productos").select("precio,visible")),
+    sacar<Arrepentimiento[]>(
+      base()
+        .from("arrepentimientos")
+        .select("id,codigo,nombre,email,telefono,pedido,motivo,creado")
+        .eq("resuelto", false)
+        .order("creado"),
+    ),
   ]);
-  return { ahora, cargada, pedidos, productos };
+  return { ahora, cargada, pedidos, productos, arrepentimientos };
 }
 
 export function Inicio() {
@@ -106,6 +125,7 @@ export function Inicio() {
       </TituloPagina>
 
       <InvitacionAvisos />
+      <Arrepentimientos lista={datos.arrepentimientos} alResolver={recargar} />
 
       <div className="mt-7 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
         <Tarjeta titulo="Para atender">
@@ -258,6 +278,53 @@ export function Inicio() {
         </Tarjeta>
       </div>
     </>
+  );
+}
+
+/** Los que usaron el botón de arrepentimiento y todavía hay que atender. Sin ninguno, no ocupa lugar. */
+function Arrepentimientos({ lista, alResolver }: { lista: Arrepentimiento[]; alResolver: () => void }) {
+  const { avisar, avisarError, confirmar } = useInterfaz();
+  if (!lista.length) return null;
+
+  const resolver = async (a: Arrepentimiento) => {
+    const seguro = await confirmar({
+      titulo: `¿Ya resolviste la devolución de ${a.nombre}?`,
+      texto: `Código ${a.codigo}. Sale de esta lista y queda guardada.`,
+      accion: "Marcar resuelta",
+    });
+    if (!seguro) return;
+    try {
+      await sacar(base().from("arrepentimientos").update({ resuelto: true }).eq("id", a.id));
+      avisar("Devolución resuelta.");
+      alResolver();
+    } catch (falla) {
+      avisarError(falla instanceof Error ? falla.message : String(falla));
+    }
+  };
+
+  return (
+    <Tarjeta titulo="Botón de arrepentimiento" className="mt-7">
+      <p className="-mt-2 mb-2 text-[0.9375rem] text-tinta-2">Pidieron devolver una compra. Escribiles para coordinar.</p>
+      <ul className="flex flex-col">
+        {lista.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-linea py-3">
+            <div className="min-w-0 flex-1 basis-64">
+              <p className="font-medium">
+                {a.nombre}
+                {a.pedido && ` · pedido ${a.pedido}`}
+              </p>
+              <p className="text-[0.875rem] break-words text-tinta-2">
+                {a.codigo} · {cuando(a.creado)} · {[a.email, a.telefono].filter(Boolean).join(" · ")}
+              </p>
+              {a.motivo && <p className="mt-1 text-[0.9375rem] break-words">{a.motivo}</p>}
+            </div>
+            <button type="button" onClick={() => void resolver(a)} className="boton boton-linea boton-chico">
+              Marcar resuelta
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Tarjeta>
   );
 }
 
