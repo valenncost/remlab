@@ -597,7 +597,7 @@ export function crearArbol(o: OpcionesArbol): EscenaArbol {
 
   function actualizar(dt: number) {
     const p = actual;
-    const fraccion = Math.min(1, ARRANQUE * entrada + (1 - ARRANQUE) * Math.min(1, p / FIN_IMPRESION));
+    const fraccion = mezclar(ARRANQUE * entrada, 1, Math.min(1, p / FIN_IMPRESION));
     const listo = fraccion >= 1;
     const enCapas = fraccion * CAPAS;
     const capa = Math.floor(enCapas);
@@ -653,7 +653,7 @@ export function crearArbol(o: OpcionesArbol): EscenaArbol {
     const vertical = aspecto < 0.85;
     const abre = suave(0.05, 0.85, p);
     const tangente = Math.tan(THREE.MathUtils.degToRad(13));
-    const libre = vertical ? 0.56 : 0.9;
+    const libre = vertical ? 0.52 : 0.9;
     const distancia = Math.max(
       mezclar(1.66, 2.16, abre) / libre / (2 * tangente),
       mezclar(1.5, 1.66, abre) / (aspecto * (vertical ? 1 : 0.62)) / (2 * tangente),
@@ -663,7 +663,7 @@ export function crearArbol(o: OpcionesArbol): EscenaArbol {
     camara.position.set(0, centro.y + distancia * Math.cos(polar), distancia * Math.sin(polar));
     camara.lookAt(centro);
     const x = vertical ? 0 : -ancho * 0.215;
-    const yy = vertical ? alto * 0.19 : -alto * 0.025;
+    const yy = vertical ? alto * 0.165 : -alto * 0.025;
     camara.setViewOffset(ancho, alto, x, yy, ancho, alto);
     const niebla = escena.fog as THREE.Fog;
     niebla.near = distancia * 1.1;
@@ -736,8 +736,8 @@ export function crearArbol(o: OpcionesArbol): EscenaArbol {
   });
   observador.observe(o.lienzo);
 
-  const enPantalla = new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
+  const enPantalla = new IntersectionObserver((avisos) => {
+    visible = avisos.at(-1)!.isIntersecting;
     if (visible) pedir();
   });
   enPantalla.observe(o.lienzo);

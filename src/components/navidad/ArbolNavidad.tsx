@@ -22,7 +22,10 @@ export function ArbolNavidad(props: Props) {
 
   useEffect(() => {
     if (!caja.current || foto) return;
-    const observador = new IntersectionObserver(([e]) => setCerca(e.isIntersecting), { rootMargin: "50% 0px" });
+    // Si la página venía trabada llegan varios avisos juntos: vale el último.
+    const observador = new IntersectionObserver((avisos) => setCerca(avisos.at(-1)!.isIntersecting), {
+      rootMargin: "50% 0px",
+    });
     observador.observe(caja.current);
     return () => observador.disconnect();
   }, [foto]);
@@ -36,7 +39,7 @@ export function ArbolNavidad(props: Props) {
           alt=""
           loading="lazy"
           decoding="async"
-          className="absolute inset-0 hidden size-full object-cover [[data-gpu=no]_&]:block"
+          className="absolute inset-0 hidden size-full object-cover object-top [[data-gpu=no]_&]:block"
         />
       </picture>
       {cerca && !foto && <Lienzo {...props} />}

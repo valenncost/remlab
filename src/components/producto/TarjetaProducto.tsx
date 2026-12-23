@@ -51,8 +51,8 @@ export function TarjetaProducto({
     const el = video.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const observador = new IntersectionObserver(
-      ([entrada]) => {
-        if (entrada.isIntersecting) el.play().catch(() => {}); // Sin permiso para reproducir: queda la imagen.
+      (avisos) => {
+        if (avisos.at(-1)!.isIntersecting) el.play().catch(() => {}); // Sin permiso para reproducir: queda la imagen.
         else el.pause();
       },
       { threshold: 0.35 },
