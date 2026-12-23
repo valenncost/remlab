@@ -157,7 +157,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
             {vista === "vuelta" && vuelta ? (
               <>
                 <Vuelta ruta={vuelta} alt={`${producto.nombre} girando`} prioridad arrastrable />
-                <span className="pointer-events-none absolute bottom-3.5 left-4 inline-flex items-center gap-2 text-[0.8125rem] text-tinta-2">
+                <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-md bg-fondo/75 px-2.5 py-1.5 text-[0.8125rem] text-tinta">
                   <IconoGirar className="size-5" />
                   Arrastrá para girar
                 </span>

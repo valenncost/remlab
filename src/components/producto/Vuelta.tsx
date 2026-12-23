@@ -44,10 +44,12 @@ export function Vuelta({
     if (!sinMovimiento) video.current?.play().catch(() => {});
   };
 
-  const encaje = arrastrable ? "object-contain" : "object-cover";
+  const encaje = arrastrable
+    ? "object-contain lg:[mask-image:linear-gradient(90deg,transparent_calc(50%-min(50cqw,50cqh)),#000_calc(50%-min(50cqw,50cqh)+3rem),#000_calc(50%+min(50cqw,50cqh)-3rem),transparent_calc(50%+min(50cqw,50cqh)))]"
+    : "object-cover";
   return (
     <div
-      className={`absolute inset-0 ${arrastrable ? "cursor-grab touch-pan-y select-none active:cursor-grabbing" : ""}`}
+      className={`absolute inset-0 ${arrastrable ? "[container-type:size] cursor-grab touch-pan-y select-none active:cursor-grabbing" : ""}`}
       onPointerDown={
         arrastrable
           ? (e) => {
@@ -75,7 +77,7 @@ export function Vuelta({
       onPointerUp={arrastrable ? soltar : undefined}
       onPointerCancel={arrastrable ? soltar : undefined}
     >
-      {/* En la ficha el cuadro puede no ser cuadrado: entra entera y el fondo se completa desenfocado. */}
+      {/* En la ficha el cuadro puede no ser cuadrado: entra entera y el fondo se completa desenfocado, con los bordes fundidos. */}
       {arrastrable && (
         // eslint-disable-next-line @next/next/no-img-element -- la misma imagen, ya descargada
         <img
@@ -83,7 +85,7 @@ export function Vuelta({
           alt=""
           aria-hidden
           draggable={false}
-          className="absolute inset-0 size-full scale-125 object-cover blur-2xl"
+          className="absolute inset-0 size-full scale-150 object-cover blur-3xl grayscale"
         />
       )}
       {/* eslint-disable-next-line @next/next/no-img-element -- primer cuadro del video, ya en WebP */}
