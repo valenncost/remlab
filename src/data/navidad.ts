@@ -34,7 +34,12 @@ export const navidad: { activa: boolean; piezas: string[]; vueltas: string[] } =
     "ornamento-de-muneco-de-nieve",
     "ornamento-casa-de-navidad",
     "auto-navideno",
+    "casita-de-jengibre-con-tapa",
+    "trineo-dulcero-con-dos-renos",
     "cascanueces-clasico",
     "arbol-de-navidad-espiral",
+    "mini-casita-de-chocolate-caliente",
+    "mini-casita-de-pudin-navideno",
+    "mini-iglu-navideno",
   ],
 };
