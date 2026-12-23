@@ -18,6 +18,15 @@ const MAX_TRIANGULOS = 150_000;
 /** Aristas más cerradas que este ángulo quedan marcadas; el resto se suaviza. */
 const ANGULO_ARISTA = 40;
 
+/** #rrggbb a los valores lineales que usa glTF. */
+const aLineal = (hex) => [
+  ...[1, 3, 5].map((i) => {
+    const x = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  }),
+  1,
+];
+
 let io;
 async function crearIO() {
   io ??= new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
@@ -115,8 +124,10 @@ export function apoyarEnElPiso(listas) {
  *   Triángulos en METROS, con Y hacia arriba. Un solo arreglo = una sola pieza
  *   con el material "filamento".
  * @param {string} destino Ruta del .glb
+ * @param {{maximo?: number, fijos?: Record<string, string>}} opciones `maximo` de triángulos y
+ *   color propio (#rrggbb) de los materiales que la tienda no pinta
  */
-export async function escribirGLB(partes, destino, nombre = "pieza") {
+export async function escribirGLB(partes, destino, nombre = "pieza", { maximo = MAX_TRIANGULOS, fijos = {} } = {}) {
   const lista = ArrayBuffer.isView(partes) ? [{ material: MATERIAL, pos: partes }] : partes;
   const tamano = apoyarEnElPiso(lista.map((p) => p.pos));
 
@@ -129,7 +140,7 @@ export async function escribirGLB(partes, destino, nombre = "pieza") {
         nombreMaterial,
         doc
           .createMaterial(nombreMaterial)
-          .setBaseColorFactor([0.86, 0.85, 0.82, 1])
+          .setBaseColorFactor(fijos[nombreMaterial] ? aLineal(fijos[nombreMaterial]) : [0.86, 0.85, 0.82, 1])
           .setMetallicFactor(0)
           .setRoughnessFactor(0.62)
           .setDoubleSided(true),
@@ -156,10 +167,10 @@ export async function escribirGLB(partes, destino, nombre = "pieza") {
   doc.createScene(nombre).addChild(doc.createNode(nombre).setMesh(malla));
 
   const pasos = [weld()];
-  if (triangulos > MAX_TRIANGULOS) {
+  if (triangulos > maximo) {
     await MeshoptSimplifier.ready;
     pasos.push(
-      simplify({ simplifier: MeshoptSimplifier, ratio: MAX_TRIANGULOS / triangulos, error: 0.001 }),
+      simplify({ simplifier: MeshoptSimplifier, ratio: maximo / triangulos, error: 0.001 }),
     );
   }
   pasos.push(draco({ method: "edgebreaker" }));

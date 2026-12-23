@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { HeroNavidad } from "@/components/navidad/HeroNavidad";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
 import { navidad } from "@/data/navidad";
-import { piezasDeNavidad, vueltaDe } from "@/lib/catalogo";
+import { piezasDeNavidad } from "@/lib/catalogo";
 import { obtenerTienda } from "@/lib/tienda";
 import { linkWhatsApp } from "@/lib/whatsapp";
 
@@ -46,7 +46,7 @@ export default async function Navidad() {
                   i < grandes ? "lg:col-span-3" : "lg:col-span-2"
                 }`}
               >
-                <TarjetaProducto producto={producto} vuelta={vueltaDe(producto)} prioridad={i < 2} />
+                <TarjetaProducto producto={producto} conCategoria={false} prioridad={i < 2} />
               </li>
             ))}
           </ul>

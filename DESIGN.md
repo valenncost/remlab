@@ -83,7 +83,7 @@ Es de temporada: se prende y se apaga desde `src/data/navidad.ts`, donde tambié
 - **La idea es la misma del inicio:** el pico imprime un arbolito capa por capa con el scroll. Al terminar sube el cabezal, se cuelgan las bolas, se prenden las luces y la nieve se queda en las ramas. El árbol, los regalos y la nieve están hechos por código (`escena-arbol.ts`): no usan los archivos de ningún producto.
 - **No cambia la identidad:** fondo negro, rojo para la acción y la segunda mitad del título. El verde, el dorado y el blanco son filamento; la luz cálida sale solo de las luces del árbol.
 - En el inicio va el mismo árbol en un bloque sin fijar. Las dos escenas 3D nunca quedan prendidas a la vez: cada una existe solo cerca de la pantalla.
-- **Las piezas giran 360° en video** (`public/navidad/<slug>.mp4`, con su primer cuadro en `.webp`), hecho con los archivos de impresión reales. Se usa video y no el modelo 3D para no publicar los archivos de los autores. Giran mientras están a la vista: es la única grilla donde se mueve más de una a la vez.
+- **Las piezas giran 360° en video** (`public/vueltas/<slug>.mp4`, con su primer cuadro en `.webp`; lista en `src/data/vueltas.ts`) en el catálogo, el inicio, Navidad y la ficha, donde también se arrastran para girar. Las que tienen archivo del cliente salen de ese archivo; se usa video y no el modelo 3D para no publicar los archivos de los autores. Las demás se modelaron a partir de sus fotos (`scripts/modelos-3d/`) y se rehacen cuando llega el archivo. Giran solo mientras están a la vista.
 - Sin placa de video va una foto de la escena (`arbol-compu.webp` y `arbol-celu.webp`): si cambia la escena, hay que sacarlas de nuevo. Con "reducir movimiento", el árbol aparece terminado y las piezas quietas.
 
 ## Voz

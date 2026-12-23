@@ -42,7 +42,7 @@ La sección de Navidad (página `/navidad`, bloque en el inicio y link del menú
 |---|---|
 | `npm run modelos` | Convierte los STL de `modelos-stl/` a GLB comprimido y genera las portadas |
 | `npm run posters` | Solo regenera las portadas |
-| `npm run modelos:prueba` | Vuelve a crear los modelos de referencia hechos por código |
+| `npm run modelos:fotos` | Vuelve a crear los modelos hechos a partir de las fotos (`scripts/modelos-3d/`) |
 
 Para cargar un modelo real:
 

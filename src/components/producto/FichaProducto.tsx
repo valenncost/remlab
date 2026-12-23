@@ -15,12 +15,14 @@ import {
   pinturaDe,
   rutaPoster,
   tieneSelectorDeColor,
+  vueltaDe,
 } from "@/lib/catalogo";
 import { medidas, precio } from "@/lib/formato";
 import type { Producto } from "@/lib/tipos";
 import { linkWhatsApp, mensajeConsulta, mensajeConsultaPrecio } from "@/lib/whatsapp";
 import { Cantidad } from "./Cantidad";
 import { EstadoStock } from "./EstadoStock";
+import { Vuelta } from "./Vuelta";
 
 /** Marca de un dato que el negocio todavía no pasó. */
 function AConfirmar() {
@@ -31,18 +33,19 @@ function AConfirmar() {
   );
 }
 
-/** Qué se ve en el cuadro grande: una foto (por su número) o el modelo 3D. */
-type Vista = number | "3d";
+/** Qué se ve en el cuadro grande: la vuelta de 360°, una foto (por su número) o el modelo 3D. */
+type Vista = number | "3d" | "vuelta";
 
 export function FichaProducto({ producto }: { producto: Producto }) {
   const tienda = useTienda();
   const { negocio, modelosProvisorios } = tienda;
   const colores = useMemo(() => coloresDe(tienda, producto), [tienda, producto]);
   const fotos = fotosDe(producto);
+  const vuelta = vueltaDe(producto);
   const conSelector = tieneSelectorDeColor(producto);
   const conPrecio = producto.precio !== null;
 
-  const [vista, setVista] = useState<Vista>(fotos.length ? 0 : "3d");
+  const [vista, setVista] = useState<Vista>(vuelta ? "vuelta" : fotos.length ? 0 : "3d");
   const [colorId, setColorId] = useState(colores[0]?.id ?? "");
   const [opcionId, setOpcionId] = useState(producto.opcion?.valores[0].id ?? "");
   const [cantidad, setCantidad] = useState(1);
@@ -143,7 +146,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
     nombreColores.length > 1
       ? `${nombreColores.slice(0, -1).join(", ")} y ${nombreColores.at(-1)}`
       : nombreColores[0];
-  const vistas: Vista[] = [...fotos.map((_, i) => i), ...(producto.modelo ? (["3d"] as const) : [])];
+  const vistas: Vista[] = [...(vuelta ? (["vuelta"] as const) : []), ...fotos.map((_, i) => i), ...(producto.modelo ? (["3d"] as const) : [])];
 
   return (
     <>
@@ -151,7 +154,15 @@ export function FichaProducto({ producto }: { producto: Producto }) {
         {/* Fotos y modelo 3D */}
         <div className="lg:sticky lg:top-[calc(var(--alto-header)+1.5rem)] lg:self-start">
           <div className="relative aspect-square overflow-hidden rounded-2xl bg-panel lg:aspect-auto lg:h-[min(calc(100svh-var(--alto-header)-12rem),42rem)]">
-            {vista === "3d" && producto.modelo ? (
+            {vista === "vuelta" && vuelta ? (
+              <>
+                <Vuelta ruta={vuelta} alt={`${producto.nombre} girando`} prioridad arrastrable />
+                <span className="pointer-events-none absolute bottom-3.5 left-4 inline-flex items-center gap-2 text-[0.8125rem] text-tinta-2">
+                  <IconoGirar className="size-5" />
+                  Arrastrá para girar
+                </span>
+              </>
+            ) : vista === "3d" && producto.modelo ? (
               <>
                 <div
                   aria-hidden
@@ -216,7 +227,7 @@ export function FichaProducto({ producto }: { producto: Producto }) {
                     <button
                       type="button"
                       onClick={() => setVista(v)}
-                      aria-label={v === "3d" ? "Ver el modelo 3D" : `Ver la foto ${v + 1}`}
+                      aria-label={v === "vuelta" ? "Ver la pieza girando" : v === "3d" ? "Ver el modelo 3D" : `Ver la foto ${v + 1}`}
                       aria-pressed={activa}
                       className={`relative block size-16 overflow-hidden rounded-lg bg-panel transition-[box-shadow,transform,opacity] duration-200 ease-salida active:scale-[0.95] sm:size-[4.5rem] ${
                         activa
@@ -226,14 +237,14 @@ export function FichaProducto({ producto }: { producto: Producto }) {
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada */}
                       <img
-                        src={v === "3d" ? rutaPoster(producto, colorId) : fotos[v].mini}
+                        src={v === "vuelta" ? `${vuelta}.webp` : v === "3d" ? rutaPoster(producto, colorId) : fotos[v].mini}
                         alt=""
                         loading="lazy"
                         className={`size-full ${v === "3d" ? "object-contain p-1.5" : "object-cover"} ${activa ? "p-[2px]" : ""} rounded-lg`}
                       />
-                      {v === "3d" && (
+                      {typeof v !== "number" && (
                         <span className="dato absolute inset-x-0 bottom-0 bg-fondo/80 py-0.5 text-center text-[0.625rem] text-tinta">
-                          3D
+                          {v === "3d" ? "3D" : "360°"}
                         </span>
                       )}
                     </button>

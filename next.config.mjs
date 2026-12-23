@@ -18,7 +18,7 @@ const nextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
-      ...["fotos", "posters", "models", "marca", "navidad"].map((carpeta) => ({
+      ...["fotos", "posters", "models", "marca", "navidad", "vueltas"].map((carpeta) => ({
         source: `/${carpeta}/:archivo*`,
         headers: [{ key: "Cache-Control", value: CACHE_ARCHIVOS }],
       })),

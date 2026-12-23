@@ -1,4 +1,5 @@
 import { navidad } from "../data/navidad";
+import { vueltas } from "../data/vueltas";
 import { pintura, type Pintura } from "./pintura";
 import type { CategoriaId, Filamento, Foto, Producto, Tienda } from "./tipos";
 
@@ -17,9 +18,9 @@ export function piezasDeNavidad(tienda: Tienda): Producto[] {
   return navidad.piezas.flatMap((slug) => buscarProducto(tienda, slug) ?? []);
 }
 
-/** Dirección (sin extensión) de la vuelta de 360° de una pieza navideña, si la tiene. */
+/** Dirección (sin extensión) de la vuelta de 360° de un producto, si la tiene. */
 export function vueltaDe(producto: Producto): string | undefined {
-  return navidad.vueltas.includes(producto.slug) ? `/navidad/${producto.slug}` : undefined;
+  return vueltas.has(producto.slug) ? `/vueltas/${producto.slug}` : undefined;
 }
 
 export function productosDeCategoria(tienda: Tienda, id: CategoriaId | null): Producto[] {

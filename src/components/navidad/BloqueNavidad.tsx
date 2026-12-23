@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRef } from "react";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
 import { IconoFlecha } from "@/components/sitio/Iconos";
-import { vueltaDe } from "@/lib/catalogo";
 import type { Producto } from "@/lib/tipos";
 import { ArbolNavidad } from "./ArbolNavidad";
 
@@ -45,7 +44,7 @@ export function BloqueNavidad({ piezas }: { piezas: Producto[] }) {
       <ul className="ancho relative grid grid-cols-2 gap-x-4 gap-y-10 pb-20 lg:grid-cols-4 lg:gap-x-6 lg:pb-28">
         {piezas.map((producto) => (
           <li key={producto.slug}>
-            <TarjetaProducto producto={producto} vuelta={vueltaDe(producto)} />
+            <TarjetaProducto producto={producto} conCategoria={false} />
           </li>
         ))}
       </ul>
