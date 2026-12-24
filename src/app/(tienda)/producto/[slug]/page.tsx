@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { preload } from "react-dom";
 import { FichaProducto } from "@/components/producto/FichaProducto";
 import { TarjetaProducto } from "@/components/producto/TarjetaProducto";
-import { buscarProducto, fotosDe, miniatura, nombreCategoria, urlAbsoluta } from "@/lib/catalogo";
+import { buscarProducto, fotosDe, miniatura, nombreCategoria, urlAbsoluta, vueltaDe } from "@/lib/catalogo";
 import { obtenerTienda } from "@/lib/tienda";
 
 // Las piezas que existen al compilar quedan generadas; las que se sumen después
@@ -83,8 +83,10 @@ async function Contenido({ params }: Pick<PageProps<"/producto/[slug]">, "params
   const producto = buscarProducto(tienda, slug);
   if (!producto) notFound();
 
-  // La foto principal es lo más grande de la pantalla: se pide antes que el resto.
-  if (producto.fotos.length > 0) {
+  // La imagen principal es lo más grande de la pantalla: se pide antes que el resto.
+  const vuelta = vueltaDe(producto);
+  if (vuelta) preload(`${vuelta}.webp`, { as: "image", fetchPriority: "high" });
+  else if (producto.fotos.length > 0) {
     preload(fotosDe(producto)[0].grande, { as: "image", fetchPriority: "high" });
   }
 

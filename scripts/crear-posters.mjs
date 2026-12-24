@@ -57,9 +57,11 @@ await new Promise((listo) => servidor.listen(0, "127.0.0.1", listo));
 const base = `http://127.0.0.1:${servidor.address().port}`;
 
 let navegador;
-for (const channel of ["chrome", "msedge"]) {
+// CHROME=ruta usa ese navegador en vez del instalado.
+const { CHROME } = process.env;
+for (const cual of CHROME ? [{ executablePath: CHROME }] : [{ channel: "chrome" }, { channel: "msedge" }]) {
   try {
-    navegador = await chromium.launch({ channel, args: ["--enable-unsafe-swiftshader"] });
+    navegador = await chromium.launch({ ...cual, args: ["--enable-unsafe-swiftshader"] });
     break;
   } catch {
     // probar el siguiente
@@ -77,6 +79,8 @@ try {
   await pagina.waitForFunction(() => customElements.get("model-viewer"));
   await pagina.evaluate(() => {
     customElements.get("model-viewer").dracoDecoderLocation = "/draco/";
+    // En compus lentas baja la resolución y la portada sale recortada.
+    customElements.get("model-viewer").minimumRenderScale = 1;
   });
   await rm(SALIDA, { recursive: true, force: true });
   await mkdir(SALIDA, { recursive: true });
