@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { navidad } from "@/data/navidad";
 import { lineasVigentes, unidades, useCarrito } from "@/lib/carrito";
 import { IconoBolsa, IconoCerrar, IconoMenu } from "./Iconos";
 import { Logo } from "./Logo";
 import { useTienda } from "./ProveedorTienda";
 
 const ENLACES = [
+  ...(navidad.activa ? [{ href: "/navidad", texto: "Navidad" }] : []),
   { href: "/catalogo", texto: "Catálogo" },
   { href: "/personalizados", texto: "Personalizados" },
   { href: "/#nosotros", texto: "Nosotros" },
@@ -66,7 +68,7 @@ export function Header({ whatsapp }: { whatsapp: string }) {
         }`}
       >
         <div className="ancho flex h-(--alto-header) items-center justify-between gap-6">
-          <Link href="/" onClick={cerrar} aria-label="REMLAB, ir al inicio" className="rounded-md">
+          <Link href="/" onClick={cerrar} aria-label="REMLAB, ir al inicio" className="shrink-0 rounded-md">
             <Logo />
           </Link>
 
@@ -88,7 +90,7 @@ export function Header({ whatsapp }: { whatsapp: string }) {
               href={whatsapp}
               target="_blank"
               rel="noopener noreferrer"
-              className="enlace hidden text-[0.9375rem] font-medium text-tinta-2 transition-colors duration-200 hover:text-tinta md:inline"
+              className="enlace hidden text-[0.9375rem] font-medium text-tinta-2 transition-colors duration-200 hover:text-tinta lg:inline"
             >
               WhatsApp
             </a>

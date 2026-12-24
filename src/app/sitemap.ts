@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { navidad } from "@/data/navidad";
 import { urlAbsoluta } from "@/lib/catalogo";
 import { obtenerTienda } from "@/lib/tienda";
 
@@ -8,6 +9,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/catalogo`, changeFrequency: "weekly", priority: 0.9 },
+    ...(navidad.activa
+      ? [{ url: `${base}/navidad`, changeFrequency: "weekly" as const, priority: 0.9 }]
+      : []),
     { url: `${base}/personalizados`, changeFrequency: "monthly", priority: 0.8 },
     ...["terminos", "privacidad", "arrepentimiento"].map((r) => ({
       url: `${base}/${r}`,
