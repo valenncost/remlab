@@ -85,7 +85,7 @@ export function Vuelta({
           alt=""
           aria-hidden
           draggable={false}
-          className="absolute inset-0 size-full scale-150 object-cover blur-3xl grayscale"
+          className="absolute inset-0 size-full scale-110 object-fill blur-2xl grayscale"
         />
       )}
       {/* eslint-disable-next-line @next/next/no-img-element -- primer cuadro del video, ya en WebP */}
@@ -96,7 +96,8 @@ export function Vuelta({
         fetchPriority={prioridad ? "high" : "auto"}
         decoding="async"
         draggable={false}
-        className={`absolute inset-0 size-full ${encaje}`}
+        // En la ficha los bordes son transparentes: el cuadro fijo se saca para que no asome detrás del video.
+        className={`absolute inset-0 size-full ${encaje} ${arrastrable && rodando ? "opacity-0" : ""}`}
       />
       <video
         ref={video}
