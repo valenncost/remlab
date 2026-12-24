@@ -21,15 +21,15 @@ export function BloqueNavidad({ piezas }: { piezas: Producto[] }) {
 
   return (
     <section id="navidad" className="divisor">
-      <div ref={vidriera} className="relative h-[max(38rem,92svh)] overflow-hidden">
+      <div ref={vidriera} className="relative h-[37rem] md:h-[32rem] overflow-hidden">
         <ArbolNavidad avance={avance} />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-fondo from-40% to-transparent md:h-32 md:from-0%"
         />
-        <div className="ancho pointer-events-none relative flex h-full flex-col justify-end pb-10 md:justify-center md:pb-0">
+        <div className="ancho pointer-events-none relative flex h-full flex-col justify-end pb-10 md:justify-center md:pt-14 md:pb-0">
           <div className="pointer-events-auto md:max-w-[32rem]">
-            <h2 className="titular titular-xl">
+            <h2 className="titular titular-l">
               Navidad <span className="text-rojo-vivo">recién impresa</span>
             </h2>
             <p className="mt-5 max-w-[30rem] text-[1.0625rem] text-tinta-2 md:text-lg">
@@ -41,7 +41,7 @@ export function BloqueNavidad({ piezas }: { piezas: Producto[] }) {
           </div>
         </div>
       </div>
-      <ul className="ancho relative grid grid-cols-2 gap-x-4 gap-y-10 pb-20 lg:grid-cols-4 lg:gap-x-6 lg:pb-28">
+      <ul className="ancho relative grid grid-cols-2 gap-x-4 gap-y-10 pt-2 pb-16 lg:grid-cols-4 lg:gap-x-6 lg:pb-20">
         {piezas.map((producto) => (
           <li key={producto.slug}>
             <TarjetaProducto producto={producto} conCategoria={false} />
